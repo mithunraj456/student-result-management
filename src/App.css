@@ -1007,3 +1007,52 @@ button {
   font-size: 1rem;
   padding: 0;
 }
+/* Password Input & Change Password Modal Luxury Dark-Gold Styling */
+.field-box input[type="password"],
+.password-input-wrap input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #0d111a;
+  color: #f8fafc;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 10px;
+  padding: 12px 42px 12px 14px;
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.field-box input[type="password"]:focus,
+.password-input-wrap input:focus {
+  border-color: #e5c158;
+  box-shadow: 0 0 0 2px rgba(229, 193, 88, 0.25);
+}
+
+.password-input-wrap {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.toggle-pass-btn {
+  position: absolute;
+  right: 12px;
+  background: transparent;
+  border: none;
+  color: #e5c158;
+  cursor: pointer;
+  font-size: 1rem;
+  padding: 0;
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 15, 0.82);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
