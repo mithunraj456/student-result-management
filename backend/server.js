@@ -15,19 +15,20 @@ mongoose
   .then(() => console.log('MongoDB Atlas Connected Successfully'))
   .catch((err) => console.error('MongoDB Connection Error:', err.message));
 
-// Default Admin Credentials (Fallback if not changed in DB yet)
+// Default Admin Credentials
 const DEFAULT_ADMIN_ID = process.env.ADMIN_ID || 'admin';
 const DEFAULT_ADMIN_PASS = process.env.ADMIN_PASS || 'admin123';
 
-// Admin Settings Schema (Stores custom Admin Password permanently in MongoDB)
+// Admin Settings Schema (Stores custom Admin Password & Theme in MongoDB)
 const adminConfigSchema = new mongoose.Schema({
   key: { type: String, default: 'main_admin', unique: true },
   adminId: { type: String, required: true },
-  password: { type: String, required: true }
+  password: { type: String, required: true },
+  theme: { type: String, default: 'dark' }
 });
 const AdminConfig = mongoose.model('AdminConfig', adminConfigSchema);
 
-// Student Schema
+// Student Schema (Theory + Laboratory Subjects)
 const studentSchema = new mongoose.Schema({
   rollNo: { type: String, required: true, unique: true },
   regNo: { type: String, required: true },
@@ -82,20 +83,46 @@ function executeCpp(args, stdinData = '') {
   });
 }
 
-// Helper to get active Admin credentials from MongoDB or Env
 async function getAdminCredentials() {
   let config = await AdminConfig.findOne({ key: 'main_admin' });
   if (!config) {
     config = await AdminConfig.create({
       key: 'main_admin',
       adminId: DEFAULT_ADMIN_ID,
-      password: DEFAULT_ADMIN_PASS
+      password: DEFAULT_ADMIN_PASS,
+      theme: 'dark'
     });
   }
   return config;
 }
 
-// 0. Unified Login Route (Admin & Student User)
+// Get Global Theme
+app.get('/api/theme', async (req, res) => {
+  try {
+    const config = await getAdminCredentials();
+    res.json({ theme: config.theme || 'dark' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Update Global Theme (Admin Only)
+app.post('/api/admin/theme', async (req, res) => {
+  try {
+    const { theme } = req.body;
+    if (!['dark', 'light'].includes(theme)) {
+      return res.status(400).json({ error: 'Invalid theme option' });
+    }
+    const config = await getAdminCredentials();
+    config.theme = theme;
+    await config.save();
+    res.json({ message: `Portal theme switched to ${theme} mode`, theme: config.theme });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Unified Login Route (Admin & Student User)
 app.post('/api/login', async (req, res) => {
   try {
     const { role, userId, password } = req.body;
@@ -112,7 +139,6 @@ app.post('/api/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid Admin ID or Password' });
     }
 
-    // Student User Login
     const student = await Student.findOne({ rollNo: userId.trim() });
     if (!student) {
       return res.status(404).json({ error: 'Student Roll Number not found' });
@@ -131,7 +157,7 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-// 0B. Change Admin Password Route (Saves permanently in MongoDB Atlas)
+// Change Admin Password Route
 app.post('/api/admin/change-password', async (req, res) => {
   try {
     const { currentPassword, newAdminId, newPassword } = req.body;
@@ -159,7 +185,7 @@ app.post('/api/admin/change-password', async (req, res) => {
   }
 });
 
-// 1. Add Student (Admin Only)
+// 1. Add Single Student (Admin Only)
 app.post('/api/students', async (req, res) => {
   try {
     const {
@@ -225,6 +251,89 @@ app.post('/api/students', async (req, res) => {
         subjects: newStudent.subjects,
         photo: newStudent.photo
       }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 1B. Bulk CSV Result Upload (Computes every student via C++ Engine & Saves to MongoDB)
+app.post('/api/students/bulk', async (req, res) => {
+  try {
+    const { records } = req.body;
+    if (!Array.isArray(records) || records.length === 0) {
+      return res.status(400).json({ error: 'No valid student records found in CSV' });
+    }
+
+    let inserted = 0;
+    let skipped = 0;
+    const errors = [];
+
+    for (const row of records) {
+      const cleanRoll = String(row.rollNo || '').trim();
+      if (!cleanRoll || !row.name) {
+        skipped++;
+        continue;
+      }
+
+      const exists = await Student.findOne({ rollNo: cleanRoll });
+      if (exists) {
+        skipped++;
+        errors.push(`${cleanRoll} (Already exists)`);
+        continue;
+      }
+
+      const subjects = row.subjects;
+      const internalMarks = row.internalMarks.map(Number);
+      const endSemMarks = row.endSemMarks.map(Number);
+      const credits = subjects.map((s) => Number(s.credits || 3.0));
+
+      const computed = await executeCpp([
+        'calc',
+        cleanRoll,
+        row.name.trim(),
+        internalMarks.join(','),
+        endSemMarks.join(','),
+        credits.join(',')
+      ]);
+
+      const regNoStr = String(row.regNo || cleanRoll).trim();
+      const passStr = (row.password && String(row.password).trim())
+        ? String(row.password).trim()
+        : regNoStr;
+
+      await Student.create({
+        rollNo: computed.rollNo,
+        regNo: regNoStr,
+        password: passStr,
+        session: row.session || '2025-26',
+        name: computed.name,
+        fatherName: row.fatherName || '—',
+        motherName: row.motherName || '—',
+        collegeName: row.collegeName || 'Budge Budge Institute of Technology (BBIT)',
+        universityName: row.universityName || 'Maulana Abul Kalam Azad University of Technology (MAKAUT)',
+        year: row.year || '1st Year',
+        semester: row.semester || '2nd Semester',
+        subjects,
+        photo: '',
+        internalMarks,
+        endSemMarks,
+        credits,
+        total: computed.total,
+        percentage: computed.percentage,
+        sgpa: computed.sgpa,
+        grade: computed.grade,
+        status: computed.status
+      });
+
+      inserted++;
+    }
+
+    res.json({
+      message: `Bulk Publish Complete: ${inserted} added via C++ Engine, ${skipped} skipped.`,
+      inserted,
+      skipped,
+      errors
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -310,7 +419,8 @@ app.get('/api/students/:rollNo', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-// 3B. Public QR Verification Route (No Login Required — For Scanning Grade Card QR)
+
+// 3B. Public QR Verification Route (No Login Required)
 app.get('/api/verify/:rollNo', async (req, res) => {
   try {
     const student = await Student.findOne({ rollNo: req.params.rollNo.trim() });

@@ -3,6 +3,7 @@ import './App.css';
 
 const BASE_URL = 'https://student-result-management-egwj.onrender.com';
 const API_URL = `${BASE_URL}/api/students`;
+const BULK_URL = `${BASE_URL}/api/students/bulk`;
 const VERIFY_URL = `${BASE_URL}/api/verify`;
 const LOGIN_URL = `${BASE_URL}/api/login`;
 const CHANGE_PASS_URL = `${BASE_URL}/api/admin/change-password`;
@@ -125,7 +126,6 @@ const ALL_LAB_SUBJECTS = Object.values(MAKAUT_CURRICULUM).flatMap((sems) =>
   Object.values(sems).flatMap((s) => s.lab)
 );
 
-// Public QR Verification Screen (When someone scans the Grade Card QR code)
 function PublicVerificationScreen({ rollNo }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -199,7 +199,6 @@ function PublicVerificationScreen({ rollNo }) {
   );
 }
 
-// Grade Card Component with QR Code Verification
 function GradeCardView({ student, onClose, showClose }) {
   const subs = student.subjects || [];
   const theoryRows = [];
@@ -413,17 +412,14 @@ export default function App() {
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
 
-  // Admin Change Password Modal States
   const [showChangePassModal, setShowChangePassModal] = useState(false);
   const [currentAdminPass, setCurrentAdminPass] = useState('');
   const [newAdminId, setNewAdminId] = useState('');
   const [newAdminPass, setNewAdminPass] = useState('');
   const [passChangeMsg, setPassChangeMsg] = useState('');
 
-  // Student Portal Data
   const [myRecord, setMyRecord] = useState(null);
 
-  // Admin Portal States + Edit Mode
   const [students, setStudents] = useState([]);
   const [editingRollNo, setEditingRollNo] = useState(null);
   const [rollNo, setRollNo] = useState('');
@@ -450,7 +446,7 @@ export default function App() {
   const [photo, setPhoto] = useState('');
   const [searchRoll, setSearchRoll] = useState('');
   const [selectedStudent, setSelectedStudent] = useState(null);
-  const [log, setLog] = useState('C++17 Examination Engine • QR Verification & Edit Mode Active');
+  const [log, setLog] = useState('C++17 Examination Engine • Bulk CSV, QR & Edit Mode Active');
 
   useEffect(() => {
     document.body.setAttribute('data-theme', theme);
@@ -588,7 +584,6 @@ export default function App() {
     }
   }, [auth]);
 
-  // --- LOGIN SCREEN ---
   if (!auth) {
     return (
       <div className="luxury-wrapper" style={{ maxWidth: '500px', margin: '60px auto' }}>
@@ -679,7 +674,6 @@ export default function App() {
     );
   }
 
-  // --- STUDENT USER VIEW (READ-ONLY GRADE CARD) ---
   if (auth.role === 'student') {
     return (
       <div className="luxury-wrapper">
@@ -715,7 +709,6 @@ export default function App() {
     );
   }
 
-  // --- ADMIN FULL CONTROL VIEW ---
   const applyCurriculum = (yr, sem) => {
     const semObj = MAKAUT_CURRICULUM[yr][sem];
     setTheorySubjects(semObj.theory);
@@ -738,7 +731,6 @@ export default function App() {
     applyCurriculum(selectedYear, selectedSem);
   };
 
-  // Load Student into Left Form for Editing Marks or Password
   const handleEditClick = (st) => {
     setEditingRollNo(st.rollNo);
     setRollNo(st.rollNo);
@@ -919,6 +911,141 @@ export default function App() {
     await fetch(`${API_URL}/${roll}`, { method: 'DELETE' });
     setLog(`Removed record for Roll No ${roll}`);
     fetchStudents();
+  };
+
+  // CSV Export
+  const handleExportCSV = () => {
+    if (students.length === 0) return alert('No student records to export');
+    const headers = [
+      'Rank', 'Roll No', 'Registration No', 'Student Name', 'Father Name',
+      'Mother Name', 'Year', 'Semester', 'Session', 'Total Marks',
+      'Percentage', 'SGPA', 'Status'
+    ];
+    const rows = students.map((s, idx) => [
+      idx + 1,
+      `"${s.rollNo}"`,
+      `"${s.regNo || ''}"`,
+      `"${s.name}"`,
+      `"${s.fatherName || ''}"`,
+      `"${s.motherName || ''}"`,
+      `"${s.year}"`,
+      `"${s.semester}"`,
+      `"${s.session}"`,
+      s.total,
+      Number(s.percentage || 0).toFixed(2),
+      Number(s.sgpa || 0).toFixed(2),
+      `"${s.status}"`
+    ]);
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const link = document.createElement('a');
+    link.setAttribute('href', encodeURI(csvContent));
+    link.setAttribute('download', `MAKAUT_Merit_List_${selectedSem.replace(/\s+/g, '_')}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setLog(`📥 Exported ${students.length} student records to CSV`);
+  };
+
+  // Download Sample CSV Template
+  const handleDownloadTemplate = () => {
+    const allSubs = [
+      ...theorySubjects.map((s) => ({ ...s, type: 'theory' })),
+      ...labSubjects.map((s) => ({ ...s, type: 'lab' }))
+    ];
+    const subHeaders = allSubs.flatMap((s) => [
+      `${s.code}_Internal(${s.type === 'lab' ? 'PCA40' : 'CA30'})`,
+      `${s.code}_ESE(${s.type === 'lab' ? 'Lab60' : 'Th70'})`
+    ]);
+    const headers = [
+      'rollNo', 'regNo', 'password', 'name', 'fatherName', 'motherName', ...subHeaders
+    ];
+    const sampleMarks = allSubs.flatMap((s) => (s.type === 'lab' ? ['36', '54'] : ['26', '62']));
+    const sampleRow = [
+      '27600125020', '252760110111', 'pass123', 'Rahul Sharma', 'Suresh Sharma', 'Anita Sharma', ...sampleMarks
+    ];
+    const csv =
+      'data:text/csv;charset=utf-8,' +
+      [headers.join(','), sampleRow.join(',')].join('\n');
+    const link = document.createElement('a');
+    link.setAttribute('href', encodeURI(csv));
+    link.setAttribute('download', `Bulk_Upload_Template_${selectedSem.replace(/\s+/g, '_')}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Bulk Upload CSV
+  const handleBulkCSVUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      try {
+        const text = evt.target.result;
+        const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
+        if (lines.length < 2) return alert('CSV file must have a header row and at least 1 student row.');
+
+        const allSubs = [
+          ...theorySubjects.map((s) => ({ ...s, type: 'theory' })),
+          ...labSubjects.map((s) => ({ ...s, type: 'lab' }))
+        ];
+
+        const records = [];
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i].split(',').map((c) => c.replace(/^"|"$/g, '').trim());
+          if (cols.length < 6 + allSubs.length * 2) continue;
+
+          const internalMarks = [];
+          const endSemMarks = [];
+          for (let j = 0; j < allSubs.length; j++) {
+            internalMarks.push(Number(cols[6 + j * 2] || 0));
+            endSemMarks.push(Number(cols[6 + j * 2 + 1] || 0));
+          }
+
+          records.push({
+            rollNo: cols[0],
+            regNo: cols[1],
+            password: cols[2],
+            name: cols[3],
+            fatherName: cols[4],
+            motherName: cols[5],
+            session,
+            collegeName,
+            universityName,
+            year: selectedYear,
+            semester: selectedSem,
+            subjects: allSubs,
+            internalMarks,
+            endSemMarks
+          });
+        }
+
+        if (records.length === 0) {
+          return alert('No valid student rows matched the selected semester subject count. Download the CSV Template first.');
+        }
+
+        setLog(`⏳ Processing ${records.length} students via C++17 Engine...`);
+        const res = await fetch(BULK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ records })
+        });
+        const data = await res.json();
+        if (data.error) {
+          alert(data.error);
+        } else {
+          alert(data.message);
+          setLog(`✅ ${data.message}`);
+          fetchStudents();
+        }
+      } catch {
+        alert('Error parsing CSV file');
+      }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
   };
 
   const totalCount = students.length;
@@ -1266,11 +1393,21 @@ export default function App() {
               />
               <button onClick={handleSearch} className="btn-outline-gold">Search</button>
             </div>
-            <div className="btn-cluster">
+            <div className="btn-cluster" style={{ flexWrap: 'wrap', gap: '8px' }}>
               <button onClick={() => fetchStudents(false)} className="btn-outline-gold">All Records</button>
               <button onClick={() => fetchStudents(true)} className="btn-solid-gold">
                 🏆 Merit List (Sort by SGPA)
               </button>
+              <button onClick={handleExportCSV} className="btn-outline-gold">
+                📥 Export CSV
+              </button>
+              <button onClick={handleDownloadTemplate} className="btn-outline-gold" title="Download CSV format for current semester">
+                📄 CSV Template
+              </button>
+              <label className="btn-outline-gold" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
+                📤 Bulk Upload CSV
+                <input type="file" accept=".csv" onChange={handleBulkCSVUpload} hidden />
+              </label>
             </div>
           </div>
 
@@ -1291,7 +1428,7 @@ export default function App() {
                 {students.length === 0 ? (
                   <tr>
                     <td colSpan="7" className="empty-ledger">
-                      No published results yet. Enter Theory (CA + Theory) &amp; Lab (PCA + Lab) marks on the left.
+                      No published results yet. Enter marks on the left or use Bulk Upload CSV.
                     </td>
                   </tr>
                 ) : (
