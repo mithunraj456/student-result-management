@@ -7,6 +7,12 @@ const BULK_URL = `${BASE_URL}/api/students/bulk`;
 const VERIFY_URL = `${BASE_URL}/api/verify`;
 const LOGIN_URL = `${BASE_URL}/api/login`;
 const CHANGE_PASS_URL = `${BASE_URL}/api/admin/change-password`;
+const STUDENT_PASS_URL = `${BASE_URL}/api/student/change-password`;
+const SCRUTINY_URL = `${BASE_URL}/api/scrutiny`;
+const STUDENT_SCRUTINY_URL = `${BASE_URL}/api/student/scrutiny`;
+const ADMIN_SCRUTINY_URL = `${BASE_URL}/api/admin/scrutiny`;
+const NOTICE_URL = `${BASE_URL}/api/notice`;
+const ADMIN_NOTICE_URL = `${BASE_URL}/api/admin/notice`;
 const THEME_URL = `${BASE_URL}/api/theme`;
 const ADMIN_THEME_URL = `${BASE_URL}/api/admin/theme`;
 
@@ -199,7 +205,95 @@ function PublicVerificationScreen({ rollNo }) {
   );
 }
 
-function GradeCardView({ student, onClose, showClose, onSwitchSemester }) {
+// Subject-Wise Analytics & Grade Distribution Visual Component
+function SubjectAnalyticsPanel({ students }) {
+  if (!students || students.length === 0) {
+    return (
+      <div style={{ padding: '28px', textAlign: 'center', opacity: 0.75 }}>
+        No student records available for subject analytics.
+      </div>
+    );
+  }
+
+  const gradeCounts = { O: 0, E: 0, A: 0, B: 0, C: 0, D: 0, F: 0 };
+  const subjectStats = {};
+
+  students.forEach((st) => {
+    (st.subjects || []).forEach((sub, idx) => {
+      const mark = Number(st.marks?.[idx] ?? ((st.internalMarks?.[idx] || 0) + (st.endSemMarks?.[idx] || 0)));
+      const gr = st.subGrades?.[idx] || (mark >= 90 ? 'O' : mark >= 80 ? 'E' : mark >= 70 ? 'A' : mark >= 60 ? 'B' : mark >= 50 ? 'C' : mark >= 40 ? 'D' : 'F');
+      if (gradeCounts[gr] !== undefined) gradeCounts[gr]++;
+
+      if (!subjectStats[sub.code]) {
+        subjectStats[sub.code] = {
+          code: sub.code,
+          name: sub.name,
+          totalMarks: 0,
+          count: 0,
+          passCount: 0,
+          highest: 0
+        };
+      }
+      subjectStats[sub.code].totalMarks += mark;
+      subjectStats[sub.code].count++;
+      if (mark >= 40) subjectStats[sub.code].passCount++;
+      if (mark > subjectStats[sub.code].highest) subjectStats[sub.code].highest = mark;
+    });
+  });
+
+  const maxGradeVal = Math.max(...Object.values(gradeCounts), 1);
+  const subjectList = Object.values(subjectStats);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div style={{ border: '1px solid rgba(234,179,8,0.35)', borderRadius: '12px', padding: '18px' }}>
+        <h3 style={{ fontSize: '0.95rem', marginBottom: '12px', color: '#eab308' }}>
+          📊 OVERALL GRADE DISTRIBUTION (ALL SUBJECTS)
+        </h3>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '10px', alignItems: 'end', height: '130px', paddingTop: '14px' }}>
+          {Object.entries(gradeCounts).map(([grade, count]) => {
+            const pct = Math.round((count / maxGradeVal) * 100);
+            const barColor = grade === 'F' ? '#ef4444' : grade === 'O' || grade === 'E' ? '#22c55e' : '#eab308';
+            return (
+              <div key={grade} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
+                <span className="mono" style={{ fontSize: '0.78rem', fontWeight: 700, marginBottom: '4px' }}>{count}</span>
+                <div style={{ width: '65%', height: `${Math.max(pct, 6)}%`, background: barColor, borderRadius: '6px 6px 0 0', transition: 'height 0.3s' }} />
+                <span style={{ fontSize: '0.82rem', fontWeight: 700, marginTop: '6px' }}>{grade}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div style={{ border: '1px solid rgba(234,179,8,0.35)', borderRadius: '12px', padding: '18px' }}>
+        <h3 style={{ fontSize: '0.95rem', marginBottom: '12px', color: '#eab308' }}>
+          📘 SUBJECT-WISE PERFORMANCE &amp; PASS RATE BREAKDOWN
+        </h3>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {subjectList.map((s) => {
+            const avg = (s.totalMarks / s.count).toFixed(1);
+            const passPct = ((s.passCount / s.count) * 100).toFixed(0);
+            return (
+              <div key={s.code} style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(234,179,8,0.06)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', marginBottom: '6px' }}>
+                  <span><strong>{s.code}</strong> — {s.name} ({s.count} Students)</span>
+                  <span className="mono">
+                    Avg: <strong>{avg}%</strong> | High: <strong>{s.highest}</strong> | Pass: <strong style={{ color: Number(passPct) >= 75 ? '#22c55e' : '#ef4444' }}>{passPct}%</strong>
+                  </span>
+                </div>
+                <div style={{ width: '100%', height: '8px', background: 'rgba(128,128,128,0.2)', borderRadius: '99px', overflow: 'hidden' }}>
+                  <div style={{ width: `${avg}%`, height: '100%', background: 'linear-gradient(90deg, #b48a1e, #eab308)' }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GradeCardView({ student, onClose, showClose, onSwitchSemester, isStudentSelf, onApplyReeval }) {
   const subs = student.subjects || [];
   const theoryRows = [];
   const labRows = [];
@@ -241,7 +335,6 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester }) {
         </div>
       </div>
 
-      {/* Multi-Semester Switcher Bar (Appears when student has multiple semesters) */}
       {history.length > 1 && onSwitchSemester && (
         <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px', alignItems: 'center' }}>
           <span style={{ fontSize: '0.78rem', fontWeight: 700, opacity: 0.8 }}>SELECT SEMESTER:</span>
@@ -300,6 +393,7 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester }) {
                 <th>POINTS</th>
                 <th>CREDIT</th>
                 <th>CR. PTS</th>
+                {isStudentSelf && <th className="no-print">SCRUTINY</th>}
               </tr>
             </thead>
             <tbody>
@@ -314,6 +408,18 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester }) {
                   <td className="mono">{r.gp}</td>
                   <td className="mono">{Number(r.sub.credits || 3).toFixed(1)}</td>
                   <td className="mono">{r.cp}</td>
+                  {isStudentSelf && (
+                    <td className="no-print">
+                      <button
+                        type="button"
+                        className="btn-outline-gold"
+                        style={{ padding: '2px 7px', fontSize: '0.7rem' }}
+                        onClick={() => onApplyReeval(r.sub, r.total)}
+                      >
+                        Review
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -338,6 +444,7 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester }) {
                 <th>POINTS</th>
                 <th>CREDIT</th>
                 <th>CR. PTS</th>
+                {isStudentSelf && <th className="no-print">SCRUTINY</th>}
               </tr>
             </thead>
             <tbody>
@@ -352,6 +459,18 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester }) {
                   <td className="mono">{r.gp}</td>
                   <td className="mono">{Number(r.sub.credits || 1.5).toFixed(1)}</td>
                   <td className="mono">{r.cp}</td>
+                  {isStudentSelf && (
+                    <td className="no-print">
+                      <button
+                        type="button"
+                        className="btn-outline-gold"
+                        style={{ padding: '2px 7px', fontSize: '0.7rem' }}
+                        onClick={() => onApplyReeval(r.sub, r.total)}
+                      >
+                        Review
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -359,7 +478,6 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester }) {
         </>
       )}
 
-      {/* Summary Stats Including Multi-Semester CGPA */}
       <div className="modal-stats" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
         <div>
           <span>GRAND TOTAL</span>
@@ -385,7 +503,6 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester }) {
         </div>
       </div>
 
-      {/* XP Backlog Tracker Banner */}
       {backlogs.length > 0 && (
         <div style={{ marginTop: '10px', padding: '8px 12px', borderRadius: '8px', border: '1px solid #ef4444', background: 'rgba(239,68,68,0.1)', fontSize: '0.8rem' }}>
           <strong style={{ color: '#ef4444' }}>⚠️ PENDING XP BACKLOG PAPERS ({backlogs.length}): </strong>
@@ -442,6 +559,10 @@ export default function App() {
     return saved ? JSON.parse(saved) : null;
   });
   const [theme, setTheme] = useState(() => localStorage.getItem('srm_theme') || 'dark');
+  const [noticeText, setNoticeText] = useState('');
+  const [showNoticeModal, setShowNoticeModal] = useState(false);
+  const [draftNotice, setDraftNotice] = useState('');
+
   const [loginRole, setLoginRole] = useState('student');
   const [loginId, setLoginId] = useState('');
   const [loginPass, setLoginPass] = useState('');
@@ -449,16 +570,32 @@ export default function App() {
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
 
+  // Admin Password Modal
   const [showChangePassModal, setShowChangePassModal] = useState(false);
   const [currentAdminPass, setCurrentAdminPass] = useState('');
   const [newAdminId, setNewAdminId] = useState('');
   const [newAdminPass, setNewAdminPass] = useState('');
   const [passChangeMsg, setPassChangeMsg] = useState('');
 
+  // Student Self-Service Password & Scrutiny States
   const [myRecord, setMyRecord] = useState(null);
+  const [myScrutinyList, setMyScrutinyList] = useState([]);
+  const [showStudentPassModal, setShowStudentPassModal] = useState(false);
+  const [curStudentPass, setCurStudentPass] = useState('');
+  const [newStudentPass, setNewStudentPass] = useState('');
+  const [studentPassMsg, setStudentPassMsg] = useState('');
+
+  const [reevalTarget, setReevalTarget] = useState(null); // { sub, total }
+  const [reevalReason, setReevalReason] = useState('');
+
+  // Admin Dashboard Tabs, Filters & Scrutiny Requests
+  const [adminTab, setAdminTab] = useState('ledger'); // 'ledger' | 'analytics' | 'scrutiny'
+  const [filterSem, setFilterSem] = useState('ALL');
+  const [filterStatus, setFilterStatus] = useState('ALL');
+  const [adminScrutinyList, setAdminScrutinyList] = useState([]);
 
   const [students, setStudents] = useState([]);
-  const [editingKey, setEditingKey] = useState(null); // { rollNo, semester }
+  const [editingKey, setEditingKey] = useState(null);
   const [rollNo, setRollNo] = useState('');
   const [regNo, setRegNo] = useState('');
   const [studentPassword, setStudentPassword] = useState('');
@@ -483,9 +620,8 @@ export default function App() {
   const [photo, setPhoto] = useState('');
   const [searchRoll, setSearchRoll] = useState('');
   const [selectedStudent, setSelectedStudent] = useState(null);
-  const [log, setLog] = useState('C++17 Examination Engine • Multi-Semester CGPA & JWT Security Active');
+  const [log, setLog] = useState('C++17 Examination Engine • Analytics, Scrutiny & JWT Security Active');
 
-  // Helper for Authenticated Admin Headers
   const getAuthHeaders = () => ({
     'Content-Type': 'application/json',
     Authorization: auth?.token ? `Bearer ${auth.token}` : ''
@@ -503,11 +639,39 @@ export default function App() {
         if (d.theme) setTheme(d.theme);
       })
       .catch(() => {});
+
+    fetch(NOTICE_URL)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.notice !== undefined) setNoticeText(d.notice);
+      })
+      .catch(() => {});
   }, []);
 
   if (verifyRollParam) {
     return <PublicVerificationScreen rollNo={verifyRollParam} />;
   }
+
+  const handleSaveNotice = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await fetch(ADMIN_NOTICE_URL, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ notice: draftNotice })
+      });
+      const data = await res.json();
+      if (data.error) {
+        alert(data.error);
+      } else {
+        setNoticeText(data.notice);
+        setShowNoticeModal(false);
+        setLog(`📢 ${data.message}`);
+      }
+    } catch {
+      alert('Error updating notice');
+    }
+  };
 
   const handleThemeToggle = async () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
@@ -598,6 +762,35 @@ export default function App() {
     }
   };
 
+  const handleStudentPasswordChange = async (e) => {
+    e.preventDefault();
+    setStudentPassMsg('');
+    try {
+      const res = await fetch(STUDENT_PASS_URL, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          currentPassword: curStudentPass,
+          newPassword: newStudentPass
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setStudentPassMsg(`❌ ${data.error}`);
+      } else {
+        setStudentPassMsg(`✅ ${data.message}`);
+        setCurStudentPass('');
+        setNewStudentPass('');
+        setTimeout(() => {
+          setShowStudentPassModal(false);
+          setStudentPassMsg('');
+        }, 1500);
+      }
+    } catch {
+      setStudentPassMsg('❌ Error connecting to server');
+    }
+  };
+
   const fetchStudents = async (sortRank = false) => {
     try {
       const res = await fetch(`${API_URL}${sortRank ? '?sort=rank' : ''}`);
@@ -613,6 +806,36 @@ export default function App() {
     }
   };
 
+  const fetchAdminScrutiny = async () => {
+    try {
+      const res = await fetch(ADMIN_SCRUTINY_URL, { headers: getAuthHeaders() });
+      const data = await res.json();
+      if (Array.isArray(data)) setAdminScrutinyList(data);
+    } catch {
+      console.error('Error loading scrutiny requests');
+    }
+  };
+
+  const handleResolveScrutiny = async (id, status) => {
+    const note = window.prompt(`Optional remark for marking this request as ${status}:`, status === 'Approved' ? 'Marks reviewed by Exam Cell' : 'No discrepancy found');
+    if (note === null) return;
+    try {
+      const res = await fetch(`${ADMIN_SCRUTINY_URL}/${id}`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ status, adminNote: note })
+      });
+      const data = await res.json();
+      if (data.error) alert(data.error);
+      else {
+        setLog(`📝 ${data.message}`);
+        fetchAdminScrutiny();
+      }
+    } catch {
+      alert('Failed to update scrutiny request');
+    }
+  };
+
   const fetchMyResult = async (studentRoll, semName = '') => {
     try {
       const url = semName
@@ -623,6 +846,45 @@ export default function App() {
       if (!data.error) setMyRecord(data);
     } catch {
       console.error('Error loading student grade card');
+    }
+  };
+
+  const fetchMyScrutiny = async () => {
+    try {
+      const res = await fetch(STUDENT_SCRUTINY_URL, { headers: getAuthHeaders() });
+      const data = await res.json();
+      if (Array.isArray(data)) setMyScrutinyList(data);
+    } catch {
+      console.error('Error loading student scrutiny');
+    }
+  };
+
+  const handleSubmitReeval = async (e) => {
+    e.preventDefault();
+    if (!reevalTarget || !myRecord) return;
+    try {
+      const res = await fetch(SCRUTINY_URL, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          semester: myRecord.semester,
+          subjectCode: reevalTarget.sub.code,
+          subjectName: reevalTarget.sub.name,
+          currentMarks: reevalTarget.total,
+          reason: reevalReason
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        alert(data.error);
+      } else {
+        alert(`✅ ${data.message}`);
+        setReevalTarget(null);
+        setReevalReason('');
+        fetchMyScrutiny();
+      }
+    } catch {
+      alert('Error submitting scrutiny request');
     }
   };
 
@@ -640,14 +902,23 @@ export default function App() {
     if (!auth) return;
     if (auth.role === 'admin') {
       fetchStudents();
+      fetchAdminScrutiny();
     } else if (auth.role === 'student') {
       fetchMyResult(auth.rollNo);
+      fetchMyScrutiny();
     }
   }, [auth]);
 
+  // --- LOGIN SCREEN WITH LIVE UNIVERSITY NOTICE BANNER ---
   if (!auth) {
     return (
-      <div className="luxury-wrapper" style={{ maxWidth: '500px', margin: '60px auto' }}>
+      <div className="luxury-wrapper" style={{ maxWidth: '520px', margin: '45px auto' }}>
+        {noticeText && (
+          <div style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: '10px', border: '1px solid #eab308', background: 'rgba(234,179,8,0.1)', fontSize: '0.84rem', lineHeight: '1.5' }}>
+            {noticeText}
+          </div>
+        )}
+
         <div className="luxury-panel" style={{ padding: '32px' }}>
           <div className="header-identity" style={{ marginBottom: '22px' }}>
             <div className="gold-letter-badge">SR</div>
@@ -735,9 +1006,16 @@ export default function App() {
     );
   }
 
+  // --- STUDENT DASHBOARD (GRADE CARD + CHANGE PASSWORD + SCRUTINY TRACKER) ---
   if (auth.role === 'student') {
     return (
       <div className="luxury-wrapper">
+        {noticeText && (
+          <div className="no-print" style={{ marginBottom: '14px', padding: '10px 16px', borderRadius: '10px', border: '1px solid #eab308', background: 'rgba(234,179,8,0.1)', fontSize: '0.84rem' }}>
+            {noticeText}
+          </div>
+        )}
+
         <header className="framed-header no-print">
           <div className="header-identity">
             <div className="gold-letter-badge">SR</div>
@@ -749,8 +1027,14 @@ export default function App() {
           <div className="header-pills">
             <span className="gold-pill">
               <span className="green-dot"></span>
-              Student Portal (Read-Only)
+              Student Portal
             </span>
+            <button
+              onClick={() => { setShowStudentPassModal(true); setStudentPassMsg(''); }}
+              className="btn-outline-gold"
+            >
+              🔑 Change My Password
+            </button>
             <button onClick={handleLogout} className="btn-outline-gold">
               Logout
             </button>
@@ -766,14 +1050,109 @@ export default function App() {
             <GradeCardView
               student={myRecord}
               showClose={false}
+              isStudentSelf={true}
+              onApplyReeval={(sub, total) => { setReevalTarget({ sub, total }); setReevalReason(''); }}
               onSwitchSemester={(rNo, sem) => fetchMyResult(rNo, sem)}
             />
+          </div>
+        )}
+
+        {/* Student's Re-evaluation / Scrutiny Status Tracker */}
+        {myScrutinyList.length > 0 && (
+          <div className="luxury-panel no-print" style={{ maxWidth: '960px', margin: '20px auto', padding: '22px' }}>
+            <h3 style={{ fontSize: '1rem', marginBottom: '12px', color: '#eab308' }}>
+              📝 My Re-evaluation / Scrutiny Requests
+            </h3>
+            <table className="ledger-table">
+              <thead>
+                <tr>
+                  <th>SEMESTER</th>
+                  <th>SUBJECT</th>
+                  <th>CURRENT MARKS</th>
+                  <th>REASON</th>
+                  <th>STATUS</th>
+                  <th>EXAM CELL REMARK</th>
+                </tr>
+              </thead>
+              <tbody>
+                {myScrutinyList.map((req) => (
+                  <tr key={req._id}>
+                    <td>{req.semester}</td>
+                    <td><strong>{req.subjectCode}</strong> — {req.subjectName}</td>
+                    <td className="mono">{req.currentMarks}/100</td>
+                    <td>{req.reason}</td>
+                    <td>
+                      <span className={`status-tag ${req.status === 'Approved' ? 'pass' : req.status === 'Rejected' ? 'fail' : ''}`}>
+                        {req.status}
+                      </span>
+                    </td>
+                    <td>{req.adminNote || 'Awaiting review'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Student Change Password Modal */}
+        {showStudentPassModal && (
+          <div className="modal-overlay" onClick={() => setShowStudentPassModal(false)}>
+            <div className="luxury-panel" style={{ maxWidth: '400px', width: '90%', padding: '26px' }} onClick={(e) => e.stopPropagation()}>
+              <h2 style={{ marginBottom: '6px' }}>🔑 Change Student Password</h2>
+              <p style={{ fontSize: '0.8rem', opacity: 0.75, marginBottom: '16px' }}>
+                Replace your default Registration No. password with a personal password.
+              </p>
+              <form onSubmit={handleStudentPasswordChange}>
+                <div className="field-box">
+                  <label>CURRENT PASSWORD</label>
+                  <input type="password" value={curStudentPass} onChange={(e) => setCurStudentPass(e.target.value)} required />
+                </div>
+                <div className="field-box">
+                  <label>NEW PASSWORD (MIN 4 CHARS)</label>
+                  <input type="password" value={newStudentPass} onChange={(e) => setNewStudentPass(e.target.value)} required />
+                </div>
+                {studentPassMsg && <div style={{ fontSize: '0.84rem', marginBottom: '12px', color: '#eab308' }}>{studentPassMsg}</div>}
+                <div className="row-2">
+                  <button type="submit" className="btn-solid-gold">Update Password</button>
+                  <button type="button" className="btn-outline-gold" onClick={() => setShowStudentPassModal(false)}>Cancel</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Student Re-evaluation Modal */}
+        {reevalTarget && (
+          <div className="modal-overlay" onClick={() => setReevalTarget(null)}>
+            <div className="luxury-panel" style={{ maxWidth: '440px', width: '90%', padding: '26px' }} onClick={(e) => e.stopPropagation()}>
+              <h2 style={{ marginBottom: '6px' }}>📝 Apply for Script Scrutiny / Re-evaluation</h2>
+              <p style={{ fontSize: '0.82rem', opacity: 0.8, marginBottom: '14px' }}>
+                Subject: <strong>{reevalTarget.sub.code} — {reevalTarget.sub.name}</strong> (Current Total: {reevalTarget.total}/100)
+              </p>
+              <form onSubmit={handleSubmitReeval}>
+                <div className="field-box">
+                  <label>REASON FOR RE-EVALUATION</label>
+                  <input
+                    type="text"
+                    placeholder="e.g., Expected higher marks in Theory ESE / Retotaling request"
+                    value={reevalReason}
+                    onChange={(e) => setReevalReason(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="row-2">
+                  <button type="submit" className="btn-solid-gold">Submit Request</button>
+                  <button type="button" className="btn-outline-gold" onClick={() => setReevalTarget(null)}>Cancel</button>
+                </div>
+              </form>
+            </div>
           </div>
         )}
       </div>
     );
   }
 
+  // --- ADMIN FULL CONTROL VIEW ---
   const applyCurriculum = (yr, sem) => {
     const semObj = MAKAUT_CURRICULUM[yr][sem];
     setTheorySubjects(semObj.theory);
@@ -948,11 +1327,7 @@ export default function App() {
       alert(data.error);
       setLog(`⚠️ ${data.error}`);
     } else {
-      setLog(
-        isEditing
-          ? `✅ ${data.message}`
-          : `✅ ${data.message}`
-      );
+      setLog(`✅ ${data.message}`);
       resetForm();
       fetchStudents();
     }
@@ -981,14 +1356,24 @@ export default function App() {
     fetchStudents();
   };
 
+  // Filtered Students for Semester & Pass/XP Archive
+  const filteredStudents = students.filter((s) => {
+    const semOk = filterSem === 'ALL' || s.semester === filterSem;
+    const statusOk =
+      filterStatus === 'ALL' ||
+      (filterStatus === 'PASS' && s.status && s.status.startsWith('PASS')) ||
+      (filterStatus === 'XP' && (!s.status || !s.status.startsWith('PASS')));
+    return semOk && statusOk;
+  });
+
   const handleExportCSV = () => {
-    if (students.length === 0) return alert('No student records to export');
+    if (filteredStudents.length === 0) return alert('No student records to export');
     const headers = [
       'Rank', 'Roll No', 'Registration No', 'Student Name', 'Father Name',
       'Mother Name', 'Year', 'Semester', 'Session', 'Total Marks',
       'Percentage', 'SGPA', 'CGPA', 'Backlogs', 'Status'
     ];
-    const rows = students.map((s, idx) => [
+    const rows = filteredStudents.map((s, idx) => [
       idx + 1,
       `"${s.rollNo}"`,
       `"${s.regNo || ''}"`,
@@ -1010,11 +1395,11 @@ export default function App() {
       [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const link = document.createElement('a');
     link.setAttribute('href', encodeURI(csvContent));
-    link.setAttribute('download', `MAKAUT_Merit_List_${selectedSem.replace(/\s+/g, '_')}.csv`);
+    link.setAttribute('download', `MAKAUT_Merit_List_${filterSem.replace(/\s+/g, '_')}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    setLog(`📥 Exported ${students.length} student records to CSV`);
+    setLog(`📥 Exported ${filteredStudents.length} filtered student records to CSV`);
   };
 
   const handleDownloadTemplate = () => {
@@ -1115,13 +1500,15 @@ export default function App() {
     reader.readAsText(file);
   };
 
-  const totalCount = students.length;
-  const passCount = students.filter((s) => s.status && s.status.startsWith('PASS')).length;
+  const totalCount = filteredStudents.length;
+  const passCount = filteredStudents.filter((s) => s.status && s.status.startsWith('PASS')).length;
   const passRate = totalCount ? ((passCount / totalCount) * 100).toFixed(2) : '0.00';
-  const topSgpa = totalCount ? Math.max(...students.map((s) => Number(s.sgpa || 0))).toFixed(2) : '0.00';
+  const topSgpa = totalCount ? Math.max(...filteredStudents.map((s) => Number(s.sgpa || 0))).toFixed(2) : '0.00';
   const avgSgpa = totalCount
-    ? (students.reduce((acc, s) => acc + Number(s.sgpa || 0), 0) / totalCount).toFixed(2)
+    ? (filteredStudents.reduce((acc, s) => acc + Number(s.sgpa || 0), 0) / totalCount).toFixed(2)
     : '0.00';
+  const pendingScrutinyCount = adminScrutinyList.filter((r) => r.status === 'Pending').length;
+  const availableSemesters = [...new Set(students.map((s) => s.semester))];
 
   return (
     <div className="luxury-wrapper">
@@ -1134,19 +1521,25 @@ export default function App() {
           </div>
         </div>
 
-        <div className="header-pills">
+        <div className="header-pills" style={{ flexWrap: 'wrap', gap: '8px' }}>
           <span className="gold-pill">
             <span className="green-dot"></span>
             JWT Secured Admin
           </span>
+          <button
+            onClick={() => { setDraftNotice(noticeText); setShowNoticeModal(true); }}
+            className="btn-outline-gold"
+          >
+            📢 Notice Board
+          </button>
           <button onClick={handleThemeToggle} className="btn-outline-gold">
-            {theme === 'dark' ? '☀️ White-Gold Theme' : '🌙 Dark-Gold Theme'}
+            {theme === 'dark' ? '☀️ White-Gold' : '🌙 Dark-Gold'}
           </button>
           <button
             onClick={() => { setShowChangePassModal(true); setPassChangeMsg(''); }}
             className="btn-outline-gold"
           >
-            🔑 Change Password
+            🔑 Password
           </button>
           <button onClick={handleLogout} className="btn-outline-gold">
             Logout
@@ -1156,9 +1549,9 @@ export default function App() {
 
       <section className="kpi-row">
         <div className="gold-top-card">
-          <span className="kpi-head">TOTAL SEMESTER ENTRIES</span>
+          <span className="kpi-head">FILTERED SEMESTER ENTRIES</span>
           <div className="kpi-num">{totalCount}</div>
-          <span className="kpi-caption">Multi-Semester Verified Records</span>
+          <span className="kpi-caption">Verified Examination Records</span>
         </div>
         <div className="gold-top-card">
           <span className="kpi-head">OVERALL PASS RATE</span>
@@ -1179,7 +1572,7 @@ export default function App() {
 
       <div className="telemetry-bar">
         <span className="tel-msg">⚡ {log}</span>
-        <span className="tel-tag">JWT + Scrypt Protected</span>
+        <span className="tel-tag">10/10 Enterprise Features Live</span>
       </div>
 
       <div className="main-grid">
@@ -1452,130 +1845,271 @@ export default function App() {
         </aside>
 
         <main className="luxury-panel">
-          <div className="toolbar-row">
-            <div className="search-box">
-              <input
-                type="text"
-                placeholder="Search by University Roll Number..."
-                value={searchRoll}
-                onChange={(e) => setSearchRoll(e.target.value)}
-              />
-              <button onClick={handleSearch} className="btn-outline-gold">Search</button>
-            </div>
-            <div className="btn-cluster" style={{ flexWrap: 'wrap', gap: '8px' }}>
-              <button onClick={() => fetchStudents(false)} className="btn-outline-gold">All Records</button>
-              <button onClick={() => fetchStudents(true)} className="btn-solid-gold">
-                🏆 Merit List (Sort by SGPA)
-              </button>
-              <button onClick={handleExportCSV} className="btn-outline-gold">
-                📥 Export CSV
-              </button>
-              <button onClick={handleDownloadTemplate} className="btn-outline-gold" title="Download CSV format for current semester">
-                📄 CSV Template
-              </button>
-              <label className="btn-outline-gold" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
-                📤 Bulk Upload CSV
-                <input type="file" accept=".csv" onChange={handleBulkCSVUpload} hidden />
-              </label>
-            </div>
+          {/* Admin Sub-View Switcher Tabs */}
+          <div style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className={adminTab === 'ledger' ? 'btn-solid-gold' : 'btn-outline-gold'}
+              onClick={() => setAdminTab('ledger')}
+            >
+              📋 Result Ledger ({filteredStudents.length})
+            </button>
+            <button
+              type="button"
+              className={adminTab === 'analytics' ? 'btn-solid-gold' : 'btn-outline-gold'}
+              onClick={() => setAdminTab('analytics')}
+            >
+              📊 Subject Analytics &amp; Charts
+            </button>
+            <button
+              type="button"
+              className={adminTab === 'scrutiny' ? 'btn-solid-gold' : 'btn-outline-gold'}
+              onClick={() => { setAdminTab('scrutiny'); fetchAdminScrutiny(); }}
+            >
+              📝 Scrutiny Requests {pendingScrutinyCount > 0 ? `(${pendingScrutinyCount} Pending)` : ''}
+            </button>
           </div>
 
-          <div className="table-scroll">
-            <table className="ledger-table">
-              <thead>
-                <tr>
-                  <th>RANK</th>
-                  <th>CANDIDATE &amp; REG NO</th>
-                  <th>BATCH &amp; INSTITUTION</th>
-                  <th>TOTAL / %</th>
-                  <th>SGPA / CGPA</th>
-                  <th>STATUS</th>
-                  <th style={{ textAlign: 'right' }}>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {students.length === 0 ? (
+          {adminTab === 'analytics' ? (
+            <SubjectAnalyticsPanel students={filteredStudents} />
+          ) : adminTab === 'scrutiny' ? (
+            <div className="table-scroll">
+              <table className="ledger-table">
+                <thead>
                   <tr>
-                    <td colSpan="7" className="empty-ledger">
-                      No published results yet. Enter marks on the left or use Bulk Upload CSV.
-                    </td>
+                    <th>CANDIDATE</th>
+                    <th>SEMESTER &amp; SUBJECT</th>
+                    <th>MARKS</th>
+                    <th>STUDENT REASON</th>
+                    <th>STATUS</th>
+                    <th style={{ textAlign: 'right' }}>ACTION</th>
                   </tr>
-                ) : (
-                  students.map((s, idx) => {
-                    const maxT = (s.subjects ? s.subjects.length : 5) * 100;
-                    const xpCount = (s.backlogs || []).length;
-                    return (
-                      <tr key={`${s.rollNo}-${s.semester}-${idx}`}>
+                </thead>
+                <tbody>
+                  {adminScrutinyList.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" className="empty-ledger">No scrutiny / re-evaluation requests submitted yet.</td>
+                    </tr>
+                  ) : (
+                    adminScrutinyList.map((req) => (
+                      <tr key={req._id}>
                         <td>
-                          <span className={`rank-tag ${idx === 0 ? 'first' : ''}`}>#{idx + 1}</span>
+                          <strong>{req.studentName}</strong>
+                          <div className="cand-roll">Roll: {req.rollNo}</div>
                         </td>
                         <td>
-                          <div className="cand-cell">
-                            {s.photo ? (
-                              <img src={s.photo} alt={s.name} className="cand-img" />
-                            ) : (
-                              <div className="cand-monogram">{s.name.charAt(0).toUpperCase()}</div>
-                            )}
-                            <div>
-                              <div className="cand-name">{s.name}</div>
-                              <div className="cand-roll">Roll: {s.rollNo}</div>
-                              <div className="cand-roll">Reg: {s.regNo || '—'}</div>
-                            </div>
-                          </div>
+                          <div>{req.semester}</div>
+                          <strong>{req.subjectCode}</strong> — {req.subjectName}
                         </td>
+                        <td className="mono">{req.currentMarks}/100</td>
+                        <td>{req.reason}</td>
                         <td>
-                          <div className="sem-badge-inline">
-                            B.Tech CSE • {s.year} ({s.semester}) • {s.session}
-                          </div>
-                          <div className="parents-txt">
-                            <strong>F:</strong> {s.fatherName || '—'} &nbsp;|&nbsp; <strong>M:</strong> {s.motherName || '—'}
-                          </div>
-                          <div className="college-txt">{s.collegeName || '—'}</div>
-                        </td>
-                        <td>
-                          <div className="mono-total">{s.total}/{maxT}</div>
-                          <div className="mono-pct">{Number(s.percentage).toFixed(2)}%</div>
-                        </td>
-                        <td>
-                          <span className="sgpa-pill">SGPA: {Number(s.sgpa || 0).toFixed(2)}</span>
-                          <div style={{ fontSize: '0.74rem', marginTop: '4px', color: '#22c55e', fontWeight: 700 }}>
-                            CGPA: {Number(s.cgpa || s.sgpa || 0).toFixed(2)} ({s.semestersCount || 1} Sem)
-                          </div>
-                        </td>
-                        <td>
-                          <span className={`status-tag ${s.status && s.status.startsWith('PASS') ? 'pass' : 'fail'}`}>
-                            {s.status}
+                          <span className={`status-tag ${req.status === 'Approved' ? 'pass' : req.status === 'Rejected' ? 'fail' : ''}`}>
+                            {req.status}
                           </span>
-                          {xpCount > 0 && (
-                            <div style={{ fontSize: '0.72rem', color: '#ef4444', marginTop: '3px', fontWeight: 600 }}>
-                              {xpCount} XP Pending
-                            </div>
-                          )}
+                          {req.adminNote && <div style={{ fontSize: '0.72rem', opacity: 0.8 }}>{req.adminNote}</div>}
                         </td>
                         <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          <button className="btn-card-view" onClick={() => setSelectedStudent(s)}>
-                            Grade Card
+                          <button
+                            className="btn-card-view"
+                            onClick={() => handleResolveScrutiny(req._id, 'Approved')}
+                          >
+                            Approve
                           </button>
                           <button
-                            className="btn-outline-gold"
-                            style={{ padding: '6px 10px', fontSize: '0.78rem', marginLeft: '6px' }}
-                            onClick={() => handleEditClick(s)}
+                            className="btn-del-row"
+                            onClick={() => handleResolveScrutiny(req._id, 'Rejected')}
                           >
-                            Edit
-                          </button>
-                          <button className="btn-del-row" onClick={() => handleDelete(s.rollNo, s.semester)}>
-                            Delete
+                            Reject
                           </button>
                         </td>
                       </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <>
+              <div className="toolbar-row">
+                <div className="search-box">
+                  <input
+                    type="text"
+                    placeholder="Search by University Roll Number..."
+                    value={searchRoll}
+                    onChange={(e) => setSearchRoll(e.target.value)}
+                  />
+                  <button onClick={handleSearch} className="btn-outline-gold">Search</button>
+                </div>
+                <div className="btn-cluster" style={{ flexWrap: 'wrap', gap: '8px' }}>
+                  <button onClick={() => fetchStudents(false)} className="btn-outline-gold">All Records</button>
+                  <button onClick={() => fetchStudents(true)} className="btn-solid-gold">
+                    🏆 Merit List
+                  </button>
+                  <button onClick={handleExportCSV} className="btn-outline-gold">
+                    📥 Export CSV
+                  </button>
+                  <button onClick={handleDownloadTemplate} className="btn-outline-gold">
+                    📄 CSV Template
+                  </button>
+                  <label className="btn-outline-gold" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
+                    📤 Bulk Upload CSV
+                    <input type="file" accept=".csv" onChange={handleBulkCSVUpload} hidden />
+                  </label>
+                </div>
+              </div>
+
+              {/* Semester & Status Archive Filter Bar */}
+              <div style={{ display: 'flex', gap: '10px', marginBottom: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 700, opacity: 0.8 }}>ARCHIVE FILTERS:</span>
+                <select
+                  className="luxury-select"
+                  style={{ width: 'auto', padding: '6px 12px', fontSize: '0.8rem' }}
+                  value={filterSem}
+                  onChange={(e) => setFilterSem(e.target.value)}
+                >
+                  <option value="ALL">All Semesters ({students.length})</option>
+                  {availableSemesters.map((sem) => (
+                    <option key={sem} value={sem}>{sem}</option>
+                  ))}
+                </select>
+                <select
+                  className="luxury-select"
+                  style={{ width: 'auto', padding: '6px 12px', fontSize: '0.8rem' }}
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value)}
+                >
+                  <option value="ALL">All Status (Pass + XP)</option>
+                  <option value="PASS">Clear Pass Only</option>
+                  <option value="XP">XP Backlog Only</option>
+                </select>
+              </div>
+
+              <div className="table-scroll">
+                <table className="ledger-table">
+                  <thead>
+                    <tr>
+                      <th>RANK</th>
+                      <th>CANDIDATE &amp; REG NO</th>
+                      <th>BATCH &amp; INSTITUTION</th>
+                      <th>TOTAL / %</th>
+                      <th>SGPA / CGPA</th>
+                      <th>STATUS</th>
+                      <th style={{ textAlign: 'right' }}>ACTIONS</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredStudents.length === 0 ? (
+                      <tr>
+                        <td colSpan="7" className="empty-ledger">
+                          No matching records found. Adjust filters or publish results on the left.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredStudents.map((s, idx) => {
+                        const maxT = (s.subjects ? s.subjects.length : 5) * 100;
+                        const xpCount = (s.backlogs || []).length;
+                        return (
+                          <tr key={`${s.rollNo}-${s.semester}-${idx}`}>
+                            <td>
+                              <span className={`rank-tag ${idx === 0 ? 'first' : ''}`}>#{idx + 1}</span>
+                            </td>
+                            <td>
+                              <div className="cand-cell">
+                                {s.photo ? (
+                                  <img src={s.photo} alt={s.name} className="cand-img" />
+                                ) : (
+                                  <div className="cand-monogram">{s.name.charAt(0).toUpperCase()}</div>
+                                )}
+                                <div>
+                                  <div className="cand-name">{s.name}</div>
+                                  <div className="cand-roll">Roll: {s.rollNo}</div>
+                                  <div className="cand-roll">Reg: {s.regNo || '—'}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td>
+                              <div className="sem-badge-inline">
+                                B.Tech CSE • {s.year} ({s.semester}) • {s.session}
+                              </div>
+                              <div className="parents-txt">
+                                <strong>F:</strong> {s.fatherName || '—'} &nbsp;|&nbsp; <strong>M:</strong> {s.motherName || '—'}
+                              </div>
+                              <div className="college-txt">{s.collegeName || '—'}</div>
+                            </td>
+                            <td>
+                              <div className="mono-total">{s.total}/{maxT}</div>
+                              <div className="mono-pct">{Number(s.percentage).toFixed(2)}%</div>
+                            </td>
+                            <td>
+                              <span className="sgpa-pill">SGPA: {Number(s.sgpa || 0).toFixed(2)}</span>
+                              <div style={{ fontSize: '0.74rem', marginTop: '4px', color: '#22c55e', fontWeight: 700 }}>
+                                CGPA: {Number(s.cgpa || s.sgpa || 0).toFixed(2)} ({s.semestersCount || 1} Sem)
+                              </div>
+                            </td>
+                            <td>
+                              <span className={`status-tag ${s.status && s.status.startsWith('PASS') ? 'pass' : 'fail'}`}>
+                                {s.status}
+                              </span>
+                              {xpCount > 0 && (
+                                <div style={{ fontSize: '0.72rem', color: '#ef4444', marginTop: '3px', fontWeight: 600 }}>
+                                  {xpCount} XP Pending
+                                </div>
+                              )}
+                            </td>
+                            <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                              <button className="btn-card-view" onClick={() => setSelectedStudent(s)}>
+                                Grade Card
+                              </button>
+                              <button
+                                className="btn-outline-gold"
+                                style={{ padding: '6px 10px', fontSize: '0.78rem', marginLeft: '6px' }}
+                                onClick={() => handleEditClick(s)}
+                              >
+                                Edit
+                              </button>
+                              <button className="btn-del-row" onClick={() => handleDelete(s.rollNo, s.semester)}>
+                                Delete
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </main>
       </div>
+
+      {/* Live Notice Board Editor Modal */}
+      {showNoticeModal && (
+        <div className="modal-overlay" onClick={() => setShowNoticeModal(false)}>
+          <div className="luxury-panel" style={{ maxWidth: '480px', width: '90%', padding: '26px' }} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginBottom: '6px' }}>📢 Examination Notice Board</h2>
+            <p style={{ fontSize: '0.82rem', opacity: 0.75, marginBottom: '16px' }}>
+              Displayed live on the Login Page and Student Result Dashboard.
+            </p>
+            <form onSubmit={handleSaveNotice}>
+              <div className="field-box">
+                <label>ANNOUNCEMENT MESSAGE</label>
+                <input
+                  type="text"
+                  placeholder="Enter notice message (leave blank to hide banner)"
+                  value={draftNotice}
+                  onChange={(e) => setDraftNotice(e.target.value)}
+                />
+              </div>
+              <div className="row-2">
+                <button type="submit" className="btn-solid-gold">Publish Notice</button>
+                <button type="button" className="btn-outline-gold" onClick={() => setShowNoticeModal(false)}>Cancel</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Admin Change Password Modal */}
       {showChangePassModal && (

@@ -21,7 +21,7 @@ const DEFAULT_ADMIN_ID = process.env.ADMIN_ID || 'admin';
 const DEFAULT_ADMIN_PASS = process.env.ADMIN_PASS || 'admin123';
 const JWT_SECRET = process.env.JWT_SECRET || 'makaut_bbit_exam_cell_secret_2026';
 
-// --- CRYPTO PASSWORD HASHING & JWT HELPERS (Built-in Node Crypto) ---
+// --- CRYPTO PASSWORD HASHING & JWT HELPERS ---
 function hashPassword(plain) {
   if (!plain) return '';
   if (plain.startsWith('scrypt:')) return plain;
@@ -33,7 +33,6 @@ function hashPassword(plain) {
 function verifyPassword(plain, stored) {
   if (!plain || !stored) return false;
   if (!stored.startsWith('scrypt:')) {
-    // Backward-compatible check for legacy plain-text passwords
     return plain === stored;
   }
   const [, salt, originalHash] = stored.split(':');
@@ -71,7 +70,6 @@ function verifyToken(token) {
   }
 }
 
-// Middleware: Protect Admin-Only API Routes
 function requireAdmin(req, res, next) {
   const authHeader = req.headers.authorization || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
@@ -83,16 +81,30 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-// Admin Settings Schema
+function requireStudent(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+  const decoded = verifyToken(token);
+  if (!decoded || decoded.role !== 'student') {
+    return res.status(401).json({ error: 'Unauthorized: Valid Student session required. Please re-login.' });
+  }
+  req.student = decoded;
+  next();
+}
+
+// --- SCHEMAS ---
 const adminConfigSchema = new mongoose.Schema({
   key: { type: String, default: 'main_admin', unique: true },
   adminId: { type: String, required: true },
   password: { type: String, required: true },
-  theme: { type: String, default: 'dark' }
+  theme: { type: String, default: 'dark' },
+  notice: {
+    type: String,
+    default: '📢 MAKAUT B.Tech Semester Results Published! Students can verify QR Grade Cards or submit Re-evaluation requests online.'
+  }
 });
 const AdminConfig = mongoose.model('AdminConfig', adminConfigSchema);
 
-// Multi-Semester Student Result Schema (Unique per Roll No + Semester)
 const studentSchema = new mongoose.Schema({
   rollNo: { type: String, required: true },
   regNo: { type: String, required: true },
@@ -119,13 +131,26 @@ const studentSchema = new mongoose.Schema({
 studentSchema.index({ rollNo: 1, semester: 1 }, { unique: true });
 const Student = mongoose.model('Student', studentSchema);
 
-// Drop legacy single-field rollNo_1 unique index if present so multi-semester works seamlessly
+// Re-evaluation / Scrutiny Request Schema
+const scrutinySchema = new mongoose.Schema({
+  rollNo: { type: String, required: true },
+  studentName: { type: String, required: true },
+  semester: { type: String, required: true },
+  subjectCode: { type: String, required: true },
+  subjectName: { type: String, required: true },
+  currentMarks: { type: Number, required: true },
+  reason: { type: String, required: true },
+  status: { type: String, enum: ['Pending', 'Approved', 'Rejected'], default: 'Pending' },
+  adminNote: { type: String, default: '' },
+  createdAt: { type: Date, default: Date.now }
+});
+const ScrutinyRequest = mongoose.model('ScrutinyRequest', scrutinySchema);
+
 mongoose.connection.once('open', async () => {
   try {
     await Student.collection.dropIndex('rollNo_1');
-    console.log('Upgraded index to multi-semester (rollNo + semester)');
   } catch {
-    // Index already upgraded or does not exist
+    // Index already upgraded
   }
 });
 
@@ -165,13 +190,13 @@ async function getAdminCredentials() {
       key: 'main_admin',
       adminId: DEFAULT_ADMIN_ID,
       password: hashPassword(DEFAULT_ADMIN_PASS),
-      theme: 'dark'
+      theme: 'dark',
+      notice: '📢 MAKAUT B.Tech Semester Results Published! Students can verify QR Grade Cards or submit Re-evaluation requests online.'
     });
   }
   return config;
 }
 
-// Compute Multi-Semester CGPA & XP Backlogs for a Roll Number
 async function computeAcademicSummary(rollNo) {
   const allSems = await Student.find({ rollNo });
   if (allSems.length === 0) return { cgpa: 0, semestersCount: 0, backlogs: [], semesterHistory: [] };
@@ -211,7 +236,28 @@ async function computeAcademicSummary(rollNo) {
   return { cgpa, semestersCount: allSems.length, backlogs, semesterHistory };
 }
 
-// Public Theme Route
+// --- NOTICE BOARD & THEME ROUTES ---
+app.get('/api/notice', async (req, res) => {
+  try {
+    const config = await getAdminCredentials();
+    res.json({ notice: config.notice || '' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/notice', requireAdmin, async (req, res) => {
+  try {
+    const { notice } = req.body;
+    const config = await getAdminCredentials();
+    config.notice = String(notice || '').trim();
+    await config.save();
+    res.json({ message: 'Examination Notice Board updated live!', notice: config.notice });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/theme', async (req, res) => {
   try {
     const config = await getAdminCredentials();
@@ -221,7 +267,6 @@ app.get('/api/theme', async (req, res) => {
   }
 });
 
-// Admin-Only Theme Update
 app.post('/api/admin/theme', requireAdmin, async (req, res) => {
   try {
     const { theme } = req.body;
@@ -237,7 +282,7 @@ app.post('/api/admin/theme', requireAdmin, async (req, res) => {
   }
 });
 
-// Unified Login Route (Issues Signed JWT Token + Auto-Upgrades Legacy Plain Passwords)
+// --- AUTHENTICATION & PASSWORD MANAGEMENT ---
 app.post('/api/login', async (req, res) => {
   try {
     const { role, userId, password } = req.body;
@@ -289,7 +334,6 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-// Admin Change Password (Hashed & JWT Protected)
 app.post('/api/admin/change-password', requireAdmin, async (req, res) => {
   try {
     const { currentPassword, newAdminId, newPassword } = req.body;
@@ -319,7 +363,111 @@ app.post('/api/admin/change-password', requireAdmin, async (req, res) => {
   }
 });
 
-// 1. Add Single Semester Result (Admin Protected)
+// Student Self-Service Password Change
+app.post('/api/student/change-password', requireStudent, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    const rollNo = req.student.rollNo;
+
+    const records = await Student.find({ rollNo });
+    if (records.length === 0) {
+      return res.status(404).json({ error: 'Student record not found' });
+    }
+
+    const validOld = records.some((r) => verifyPassword(currentPassword, r.password));
+    if (!validOld) {
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
+    if (!newPassword || newPassword.trim().length < 4) {
+      return res.status(400).json({ error: 'New password must be at least 4 characters' });
+    }
+
+    const hashed = hashPassword(newPassword.trim());
+    await Student.updateMany({ rollNo }, { $set: { password: hashed } });
+
+    res.json({ message: 'Your student password has been updated securely!' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- RE-EVALUATION / SCRUTINY WORKFLOW ROUTES ---
+app.post('/api/scrutiny', requireStudent, async (req, res) => {
+  try {
+    const { semester, subjectCode, subjectName, currentMarks, reason } = req.body;
+    const rollNo = req.student.rollNo;
+
+    const studentDoc = await Student.findOne({ rollNo, semester });
+    if (!studentDoc) {
+      return res.status(404).json({ error: 'Semester record not found' });
+    }
+
+    const existingReq = await ScrutinyRequest.findOne({
+      rollNo,
+      semester,
+      subjectCode,
+      status: 'Pending'
+    });
+    if (existingReq) {
+      return res.status(400).json({ error: `A Pending scrutiny request already exists for ${subjectCode}` });
+    }
+
+    const created = await ScrutinyRequest.create({
+      rollNo,
+      studentName: studentDoc.name,
+      semester,
+      subjectCode,
+      subjectName,
+      currentMarks: Number(currentMarks),
+      reason: String(reason || '').trim()
+    });
+
+    res.status(201).json({
+      message: `Re-evaluation request submitted for ${subjectCode} (${subjectName})`,
+      request: created
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/student/scrutiny', requireStudent, async (req, res) => {
+  try {
+    const list = await ScrutinyRequest.find({ rollNo: req.student.rollNo }).sort({ createdAt: -1 });
+    res.json(list);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/admin/scrutiny', requireAdmin, async (req, res) => {
+  try {
+    const list = await ScrutinyRequest.find({}).sort({ createdAt: -1 });
+    res.json(list);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/admin/scrutiny/:id', requireAdmin, async (req, res) => {
+  try {
+    const { status, adminNote } = req.body;
+    if (!['Approved', 'Rejected'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status' });
+    }
+    const updated = await ScrutinyRequest.findByIdAndUpdate(
+      req.params.id,
+      { status, adminNote: String(adminNote || '').trim() },
+      { new: true }
+    );
+    if (!updated) return res.status(404).json({ error: 'Request not found' });
+    res.json({ message: `Scrutiny request marked as ${status}`, request: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- STUDENT RESULTS CRUD & BULK ROUTES ---
 app.post('/api/students', requireAdmin, async (req, res) => {
   try {
     const {
@@ -344,7 +492,6 @@ app.post('/api/students', requireAdmin, async (req, res) => {
       credits.join(',')
     ]);
 
-    // Reuse existing student's password if adding a new semester for same Roll No
     const prevSem = await Student.findOne({ rollNo: cleanRoll });
     let finalHashedPass;
     if (password && password.trim()) {
@@ -403,7 +550,6 @@ app.post('/api/students', requireAdmin, async (req, res) => {
   }
 });
 
-// 1B. Bulk CSV Result Upload (Admin Protected)
 app.post('/api/students/bulk', requireAdmin, async (req, res) => {
   try {
     const { records } = req.body;
@@ -484,13 +630,11 @@ app.post('/api/students/bulk', requireAdmin, async (req, res) => {
   }
 });
 
-// 2. Get All / Merit List (Enriched with Multi-Semester CGPA & Backlogs)
 app.get('/api/students', async (req, res) => {
   try {
     const rows = await Student.find({});
     if (rows.length === 0) return res.json([]);
 
-    // Use unique composite key rollNo__semester so C++ engine ranks all semester entries cleanly
     const profileMap = new Map(rows.map((r) => [`${r.rollNo}__${r.semester}`, r]));
     const serialized = rows
       .map((r) => {
@@ -504,7 +648,6 @@ app.get('/api/students', async (req, res) => {
     const args = req.query.sort === 'rank' ? ['list', 'rank'] : ['list'];
     const cppSorted = await executeCpp(args, serialized);
 
-    // Precompute CGPA & Backlogs per Roll Number
     const uniqueRolls = [...new Set(rows.map((r) => r.rollNo))];
     const summaryMap = new Map();
     for (const rNo of uniqueRolls) {
@@ -538,7 +681,6 @@ app.get('/api/students', async (req, res) => {
   }
 });
 
-// 3. Search / Fetch Student Records (Supports Multiple Semesters for Same Roll No)
 app.get('/api/students/:rollNo', async (req, res) => {
   try {
     const targetRoll = req.params.rollNo.trim();
@@ -575,7 +717,6 @@ app.get('/api/students/:rollNo', async (req, res) => {
   }
 });
 
-// 3B. Public QR Verification Route (Includes CGPA & Semester History)
 app.get('/api/verify/:rollNo', async (req, res) => {
   try {
     const targetRoll = req.params.rollNo.trim();
@@ -610,7 +751,6 @@ app.get('/api/verify/:rollNo', async (req, res) => {
   }
 });
 
-// 3C. Edit / Update Student Semester Record (Admin Protected)
 app.put('/api/students/:rollNo', requireAdmin, async (req, res) => {
   try {
     const targetRoll = req.params.rollNo.trim();
@@ -671,7 +811,6 @@ app.put('/api/students/:rollNo', requireAdmin, async (req, res) => {
   }
 });
 
-// 4. Delete Student Semester Record (Admin Protected)
 app.delete('/api/students/:rollNo', requireAdmin, async (req, res) => {
   try {
     const query = { rollNo: req.params.rollNo.trim() };
