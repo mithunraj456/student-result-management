@@ -3,85 +3,409 @@ import './App.css';
 
 const BASE_URL = 'https://student-result-management-egwj.onrender.com';
 const API_URL = `${BASE_URL}/api/students`;
+const VERIFY_URL = `${BASE_URL}/api/verify`;
 const LOGIN_URL = `${BASE_URL}/api/login`;
 const CHANGE_PASS_URL = `${BASE_URL}/api/admin/change-password`;
+const THEME_URL = `${BASE_URL}/api/theme`;
+const ADMIN_THEME_URL = `${BASE_URL}/api/admin/theme`;
 
 const MAKAUT_CURRICULUM = {
   '1st Year': {
-    '1st Semester': [
-      { code: 'BSPH101', name: 'Physics-I', credits: 4.0 },
-      { code: 'BSM101', name: 'Mathematics-I', credits: 4.0 },
-      { code: 'ESEE101', name: 'Basic Electrical Engineering', credits: 4.0 },
-      { code: 'BSPH191', name: 'Physics-I Laboratory', credits: 1.5 },
-      { code: 'ESME191', name: 'Engineering Graphics & Design', credits: 3.0 }
-    ],
-    '2nd Semester': [
-      { code: 'BSM201', name: 'Mathematics-II', credits: 4.0 },
-      { code: 'BSCH201', name: 'Chemistry-I', credits: 4.0 },
-      { code: 'HMHU201', name: 'English Communication', credits: 2.0 },
-      { code: 'ESCS201', name: 'Programming for Problem Solving (C)', credits: 3.0 },
-      { code: 'BSCM201', name: 'Chemistry-I Laboratory', credits: 1.5 }
-    ]
+    '1st Semester': {
+      theory: [
+        { code: 'BSPH101', name: 'Physics-I', credits: 4.0, type: 'theory' },
+        { code: 'BSM101', name: 'Mathematics-I', credits: 4.0, type: 'theory' },
+        { code: 'ESEE101', name: 'Basic Electrical Engineering', credits: 4.0, type: 'theory' }
+      ],
+      lab: [
+        { code: 'BSPH191', name: 'Physics-I Laboratory', credits: 1.5, type: 'lab' },
+        { code: 'ESEE191', name: 'Basic Electrical Engineering Lab', credits: 1.0, type: 'lab' },
+        { code: 'ESME191', name: 'Engineering Graphics & Design Lab', credits: 3.0, type: 'lab' }
+      ]
+    },
+    '2nd Semester': {
+      theory: [
+        { code: 'BSM201', name: 'Mathematics-II', credits: 4.0, type: 'theory' },
+        { code: 'BSCH201', name: 'Chemistry-I', credits: 4.0, type: 'theory' },
+        { code: 'HMHU201', name: 'English Communication', credits: 2.0, type: 'theory' },
+        { code: 'ESCS201', name: 'Programming for Problem Solving (C)', credits: 3.0, type: 'theory' }
+      ],
+      lab: [
+        { code: 'BSCM201', name: 'Chemistry-I Laboratory', credits: 1.5, type: 'lab' },
+        { code: 'ESCS291', name: 'Programming for Problem Solving Lab', credits: 2.0, type: 'lab' },
+        { code: 'HMHU291', name: 'Language Laboratory', credits: 1.0, type: 'lab' }
+      ]
+    }
   },
   '2nd Year': {
-    '3rd Semester': [
-      { code: 'ESC301', name: 'Analog & Digital Electronics', credits: 3.0 },
-      { code: 'PCC-CS301', name: 'Data Structures & Algorithms', credits: 3.0 },
-      { code: 'PCC-CS302', name: 'Computer Organization', credits: 3.0 },
-      { code: 'BSC301', name: 'Mathematics-III (Differential Calculus)', credits: 2.0 },
-      { code: 'HSMC301', name: 'Economics for Engineers', credits: 3.0 }
-    ],
-    '4th Semester': [
-      { code: 'PCC-CS401', name: 'Discrete Mathematics', credits: 4.0 },
-      { code: 'PCC-CS402', name: 'Computer Architecture', credits: 3.0 },
-      { code: 'PCC-CS403', name: 'Formal Language & Automata Theory', credits: 3.0 },
-      { code: 'PCC-CS404', name: 'Design & Analysis of Algorithms', credits: 3.0 },
-      { code: 'MC401', name: 'Environmental Sciences', credits: 2.0 }
-    ]
+    '3rd Semester': {
+      theory: [
+        { code: 'ESC301', name: 'Analog & Digital Electronics', credits: 3.0, type: 'theory' },
+        { code: 'PCC-CS301', name: 'Data Structures & Algorithms', credits: 3.0, type: 'theory' },
+        { code: 'PCC-CS302', name: 'Computer Organization', credits: 3.0, type: 'theory' },
+        { code: 'BSC301', name: 'Mathematics-III (Differential Calculus)', credits: 2.0, type: 'theory' },
+        { code: 'HSMC301', name: 'Economics for Engineers', credits: 3.0, type: 'theory' }
+      ],
+      lab: [
+        { code: 'ESC391', name: 'Analog & Digital Electronics Lab', credits: 2.0, type: 'lab' },
+        { code: 'PCC-CS391', name: 'Data Structures & Algorithms Lab', credits: 2.0, type: 'lab' },
+        { code: 'PCC-CS392', name: 'Computer Organization Lab', credits: 2.0, type: 'lab' }
+      ]
+    },
+    '4th Semester': {
+      theory: [
+        { code: 'PCC-CS401', name: 'Discrete Mathematics', credits: 4.0, type: 'theory' },
+        { code: 'PCC-CS402', name: 'Computer Architecture', credits: 3.0, type: 'theory' },
+        { code: 'PCC-CS403', name: 'Formal Language & Automata Theory', credits: 3.0, type: 'theory' },
+        { code: 'PCC-CS404', name: 'Design & Analysis of Algorithms', credits: 3.0, type: 'theory' },
+        { code: 'MC401', name: 'Environmental Sciences', credits: 2.0, type: 'theory' }
+      ],
+      lab: [
+        { code: 'PCC-CS492', name: 'Computer Architecture Lab', credits: 2.0, type: 'lab' },
+        { code: 'PCC-CS494', name: 'Design & Analysis of Algorithms Lab', credits: 2.0, type: 'lab' }
+      ]
+    }
   },
   '3rd Year': {
-    '5th Semester': [
-      { code: 'ESC501', name: 'Software Engineering', credits: 3.0 },
-      { code: 'PCC-CS501', name: 'Compiler Design', credits: 3.0 },
-      { code: 'PCC-CS502', name: 'Operating Systems', credits: 3.0 },
-      { code: 'PCC-CS503', name: 'Object Oriented Programming', credits: 3.0 },
-      { code: 'PEC-IT501B', name: 'Artificial Intelligence (Elective-I)', credits: 3.0 }
-    ],
-    '6th Semester': [
-      { code: 'PCC-CS601', name: 'Database Management Systems', credits: 3.0 },
-      { code: 'PCC-CS602', name: 'Computer Networks', credits: 3.0 },
-      { code: 'PEC-IT601D', name: 'Image Processing (Elective-II)', credits: 3.0 },
-      { code: 'PEC-IT602B', name: 'Data Warehousing & Mining (Elective-III)', credits: 3.0 },
-      { code: 'OEC-IT601A', name: 'Numerical Methods (Open Elective-I)', credits: 3.0 }
-    ]
+    '5th Semester': {
+      theory: [
+        { code: 'ESC501', name: 'Software Engineering', credits: 3.0, type: 'theory' },
+        { code: 'PCC-CS501', name: 'Compiler Design', credits: 3.0, type: 'theory' },
+        { code: 'PCC-CS502', name: 'Operating Systems', credits: 3.0, type: 'theory' },
+        { code: 'PCC-CS503', name: 'Object Oriented Programming', credits: 3.0, type: 'theory' }
+      ],
+      lab: [
+        { code: 'ESC591', name: 'Software Engineering Lab', credits: 2.0, type: 'lab' },
+        { code: 'PCC-CS592', name: 'Operating Systems Lab', credits: 2.0, type: 'lab' },
+        { code: 'PCC-CS593', name: 'Object Oriented Programming Lab', credits: 2.0, type: 'lab' }
+      ]
+    },
+    '6th Semester': {
+      theory: [
+        { code: 'PCC-CS601', name: 'Database Management Systems', credits: 3.0, type: 'theory' },
+        { code: 'PCC-CS602', name: 'Computer Networks', credits: 3.0, type: 'theory' },
+        { code: 'PEC-IT601D', name: 'Image Processing (Elective-II)', credits: 3.0, type: 'theory' },
+        { code: 'OEC-IT601A', name: 'Numerical Methods (Open Elective-I)', credits: 3.0, type: 'theory' }
+      ],
+      lab: [
+        { code: 'PCC-CS691', name: 'Database Management Systems Lab', credits: 2.0, type: 'lab' },
+        { code: 'PCC-CS692', name: 'Computer Networks Lab', credits: 2.0, type: 'lab' }
+      ]
+    }
   },
   '4th Year': {
-    '7th Semester': [
-      { code: 'PEC-CS701B', name: 'Cloud Computing (Elective-IV)', credits: 3.0 },
-      { code: 'PEC-CS702E', name: 'Machine Learning (Elective-V)', credits: 3.0 },
-      { code: 'OEC-CS701A', name: 'Cyber Security (Open Elective-II)', credits: 3.0 },
-      { code: 'HSMC701', name: 'Project Management & Entrepreneurship', credits: 2.0 },
-      { code: 'PROJ-CS781', name: 'Major Project-I', credits: 4.0 }
-    ],
-    '8th Semester': [
-      { code: 'PEC-CS801D', name: 'Cryptography & Network Security', credits: 3.0 },
-      { code: 'OEC-CS801B', name: 'Internet of Things (IoT)', credits: 3.0 },
-      { code: 'OEC-CS802A', name: 'Big Data Analytics', credits: 3.0 },
-      { code: 'PROJ-CS881', name: 'Major Project-II', credits: 6.0 },
-      { code: 'CV-CS882', name: 'Comprehensive Viva-Voce', credits: 1.0 }
-    ]
+    '7th Semester': {
+      theory: [
+        { code: 'PEC-CS701B', name: 'Cloud Computing (Elective-IV)', credits: 3.0, type: 'theory' },
+        { code: 'PEC-CS702E', name: 'Machine Learning (Elective-V)', credits: 3.0, type: 'theory' },
+        { code: 'OEC-CS701A', name: 'Cyber Security (Open Elective-II)', credits: 3.0, type: 'theory' }
+      ],
+      lab: [
+        { code: 'PROJ-CS781', name: 'Major Project-I Lab', credits: 4.0, type: 'lab' },
+        { code: 'IND-CS782', name: 'Industrial Training & Seminar', credits: 2.0, type: 'lab' }
+      ]
+    },
+    '8th Semester': {
+      theory: [
+        { code: 'PEC-CS801D', name: 'Cryptography & Network Security', credits: 3.0, type: 'theory' },
+        { code: 'OEC-CS801B', name: 'Internet of Things (IoT)', credits: 3.0, type: 'theory' }
+      ],
+      lab: [
+        { code: 'PROJ-CS881', name: 'Major Project-II Lab', credits: 6.0, type: 'lab' },
+        { code: 'CV-CS882', name: 'Comprehensive Viva-Voce', credits: 1.0, type: 'lab' }
+      ]
+    }
   }
 };
 
-const ALL_MAKAUT_SUBJECTS = Object.values(MAKAUT_CURRICULUM).flatMap((sems) =>
-  Object.values(sems).flat()
+const ALL_THEORY_SUBJECTS = Object.values(MAKAUT_CURRICULUM).flatMap((sems) =>
+  Object.values(sems).flatMap((s) => s.theory)
+);
+const ALL_LAB_SUBJECTS = Object.values(MAKAUT_CURRICULUM).flatMap((sems) =>
+  Object.values(sems).flatMap((s) => s.lab)
 );
 
+// Public QR Verification Screen (When someone scans the Grade Card QR code)
+function PublicVerificationScreen({ rollNo }) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch(`${VERIFY_URL}/${rollNo}`)
+      .then((r) => r.json())
+      .then((d) => {
+        setData(d);
+        setLoading(false);
+      })
+      .catch(() => {
+        setData({ valid: false, error: 'Unable to reach university verification server' });
+        setLoading(false);
+      });
+  }, [rollNo]);
+
+  return (
+    <div className="luxury-wrapper" style={{ maxWidth: '580px', margin: '50px auto' }}>
+      <div className="luxury-panel" style={{ padding: '32px', textAlign: 'center' }}>
+        <div className="gold-letter-badge" style={{ margin: '0 auto 14px' }}>SR</div>
+        <h1 style={{ fontSize: '1.35rem', marginBottom: '6px' }}>
+          Official Marksheet Verification Portal
+        </h1>
+        <p className="sub-institution" style={{ marginBottom: '22px' }}>
+          DIGITAL AUTHENTICITY CHECK • BBIT EXAMINATION CELL
+        </p>
+
+        {loading ? (
+          <p>Verifying digital signature with University Database...</p>
+        ) : !data || !data.valid ? (
+          <div style={{ padding: '20px', border: '1px solid #ef4444', borderRadius: '12px', color: '#ef4444' }}>
+            <h3>❌ UNVERIFIED / INVALID RECORD</h3>
+            <p style={{ fontSize: '0.9rem', marginTop: '6px' }}>
+              {data?.error || 'No official record matches this QR code.'}
+            </p>
+          </div>
+        ) : (
+          <div style={{ textAlign: 'left', border: '1px solid #eab308', borderRadius: '12px', padding: '20px' }}>
+            <div style={{ color: '#22c55e', fontWeight: 700, fontSize: '1.05rem', marginBottom: '14px', textAlign: 'center' }}>
+              ✅ AUTHENTIC UNIVERSITY RECORD VERIFIED
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '16px' }}>
+              <div style={{ lineHeight: '1.8', fontSize: '0.9rem' }}>
+                <div><strong>Candidate Name:</strong> {data.name}</div>
+                <div><strong>University Roll No.:</strong> <span className="mono">{data.rollNo}</span></div>
+                <div><strong>Registration No.:</strong> <span className="mono">{data.regNo}</span></div>
+                <div><strong>Program &amp; Sem:</strong> B.Tech CSE • {data.year} ({data.semester})</div>
+                <div><strong>Academic Session:</strong> {data.session}</div>
+                <div><strong>SGPA (10-Scale):</strong> <strong style={{ color: '#eab308' }}>{Number(data.sgpa).toFixed(2)}</strong></div>
+                <div><strong>Result Status:</strong> <strong>{data.status}</strong></div>
+              </div>
+              {data.photo && (
+                <img src={data.photo} alt={data.name} style={{ width: '90px', height: '105px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #eab308' }} />
+              )}
+            </div>
+          </div>
+        )}
+
+        <button
+          className="btn-outline-gold"
+          style={{ marginTop: '22px' }}
+          onClick={() => {
+            window.location.href = window.location.origin;
+          }}
+        >
+          ← Go to Main Result Portal
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Grade Card Component with QR Code Verification
+function GradeCardView({ student, onClose, showClose }) {
+  const subs = student.subjects || [];
+  const theoryRows = [];
+  const labRows = [];
+
+  subs.forEach((sub, idx) => {
+    const isLab =
+      sub.type === 'lab' ||
+      sub.name.toLowerCase().includes('lab') ||
+      sub.name.toLowerCase().includes('project') ||
+      sub.name.toLowerCase().includes('viva');
+
+    const rowObj = {
+      sub,
+      internal: student.internalMarks ? student.internalMarks[idx] : '—',
+      ese: student.endSemMarks ? student.endSemMarks[idx] : '—',
+      total: student.marks ? student.marks[idx] : '—',
+      grade: student.subGrades ? student.subGrades[idx] : '—',
+      gp: student.gradePoints ? student.gradePoints[idx] : '—',
+      cp: student.creditPoints ? Number(student.creditPoints[idx]).toFixed(1) : '—'
+    };
+
+    if (isLab) labRows.push(rowObj);
+    else theoryRows.push(rowObj);
+  });
+
+  const maxTotal = subs.length * 100;
+  const verifyLink = `${window.location.origin}/?verify=${encodeURIComponent(student.rollNo)}`;
+  const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(verifyLink)}`;
+
+  return (
+    <div className="gold-double-border">
+      <div className="modal-head">
+        <div className="modal-univ">{student.universityName}</div>
+        <div className="modal-col">{student.collegeName}</div>
+        <div className="modal-ribbon">
+          PROVISIONAL GRADE CARD • B.TECH IN COMPUTER SCIENCE &amp; ENGINEERING
+        </div>
+      </div>
+
+      <div className="modal-bio">
+        <div className="bio-lines">
+          <div><span>NAME OF CANDIDATE:</span> <strong>{student.name.toUpperCase()}</strong></div>
+          <div><span>UNIVERSITY ROLL NO.:</span> <strong className="mono">{student.rollNo}</strong></div>
+          <div><span>REGISTRATION NO.:</span> <strong className="mono">{student.regNo || '—'}</strong></div>
+          <div><span>YEAR &amp; SEMESTER:</span> <strong>{student.year} — {student.semester} ({student.session})</strong></div>
+          <div><span>FATHER&apos;S NAME:</span> <strong>{student.fatherName || '—'}</strong></div>
+          <div><span>MOTHER&apos;S NAME:</span> <strong>{student.motherName || '—'}</strong></div>
+        </div>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          <div style={{ textAlign: 'center' }}>
+            <img
+              src={qrImgUrl}
+              alt="Verify QR"
+              style={{ width: '82px', height: '82px', padding: '4px', background: '#fff', borderRadius: '6px', border: '1px solid #b48a1e' }}
+            />
+            <div style={{ fontSize: '0.62rem', opacity: 0.8, marginTop: '2px' }}>Scan to Verify</div>
+          </div>
+          {student.photo && (
+            <img src={student.photo} alt="Candidate" className="modal-photo" />
+          )}
+        </div>
+      </div>
+
+      {theoryRows.length > 0 && (
+        <>
+          <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#b48a1e', margin: '10px 0 6px', letterSpacing: '0.5px' }}>
+            PART I : THEORY SUBJECTS (CA : 30 + THEORY ESE : 70)
+          </div>
+          <table className="modal-table">
+            <thead>
+              <tr>
+                <th>PAPER CODE</th>
+                <th>THEORY SUBJECT TITLE</th>
+                <th>CA (30)</th>
+                <th>THEORY (70)</th>
+                <th>TOTAL (100)</th>
+                <th>GRADE</th>
+                <th>POINTS</th>
+                <th>CREDIT</th>
+                <th>CR. PTS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {theoryRows.map((r, i) => (
+                <tr key={r.sub.code + i}>
+                  <td className="mono">{r.sub.code}</td>
+                  <td>{r.sub.name}</td>
+                  <td className="mono">{r.internal}</td>
+                  <td className="mono">{r.ese}</td>
+                  <td className="mono"><strong>{r.total}</strong></td>
+                  <td><strong>{r.grade}</strong></td>
+                  <td className="mono">{r.gp}</td>
+                  <td className="mono">{Number(r.sub.credits || 3).toFixed(1)}</td>
+                  <td className="mono">{r.cp}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+
+      {labRows.length > 0 && (
+        <>
+          <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#b48a1e', margin: '14px 0 6px', letterSpacing: '0.5px' }}>
+            PART II : LABORATORY / PRACTICAL SUBJECTS (PCA : 40 + PRACTICAL ESE : 60)
+          </div>
+          <table className="modal-table">
+            <thead>
+              <tr>
+                <th>PAPER CODE</th>
+                <th>LABORATORY SUBJECT TITLE</th>
+                <th>PCA (40)</th>
+                <th>LAB ESE (60)</th>
+                <th>TOTAL (100)</th>
+                <th>GRADE</th>
+                <th>POINTS</th>
+                <th>CREDIT</th>
+                <th>CR. PTS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {labRows.map((r, i) => (
+                <tr key={r.sub.code + i}>
+                  <td className="mono">{r.sub.code}</td>
+                  <td>{r.sub.name}</td>
+                  <td className="mono">{r.internal}</td>
+                  <td className="mono">{r.ese}</td>
+                  <td className="mono"><strong>{r.total}</strong></td>
+                  <td><strong>{r.grade}</strong></td>
+                  <td className="mono">{r.gp}</td>
+                  <td className="mono">{Number(r.sub.credits || 1.5).toFixed(1)}</td>
+                  <td className="mono">{r.cp}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+
+      <div className="modal-stats">
+        <div>
+          <span>GRAND TOTAL</span>
+          <strong className="mono">{student.total} / {maxTotal} ({Number(student.percentage || 0).toFixed(2)}%)</strong>
+        </div>
+        <div>
+          <span>TOTAL CREDITS</span>
+          <strong className="mono">{Number(student.totalCredits || 0).toFixed(1)}</strong>
+        </div>
+        <div>
+          <span>SGPA (10-SCALE)</span>
+          <strong className="mono gold-sgpa">{Number(student.sgpa || 0).toFixed(2)}</strong>
+        </div>
+        <div>
+          <span>RESULT STATUS</span>
+          <strong className={student.status && student.status.startsWith('PASS') ? 'pass-c' : 'fail-c'}>
+            {student.status}
+          </strong>
+        </div>
+      </div>
+
+      <div className="sign-footer">
+        <div>
+          <div className="sign-rule"></div>
+          <span>Student Signature</span>
+        </div>
+        <div className="grade-legend">
+          O: 90-100 (10) | E: 80-89 (9) | A: 70-79 (8) | B: 60-69 (7) | C: 50-59 (6) | D: 40-49 (5) | F: &lt;40 (2)
+        </div>
+        <div>
+          <div className="sign-rule"></div>
+          <span>Controller of Examinations</span>
+        </div>
+      </div>
+
+      <div className="modal-footer-btns no-print">
+        <button className="btn-solid-gold" onClick={() => window.print()}>
+          🖨️ Print Official Grade Card
+        </button>
+        <a
+          href={verifyLink}
+          target="_blank"
+          rel="noreferrer"
+          className="btn-outline-gold"
+          style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+        >
+          🔗 Open Verification Link
+        </a>
+        {showClose && (
+          <button className="btn-outline-gold" onClick={onClose}>
+            Close
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
+  const verifyRollParam = new URLSearchParams(window.location.search).get('verify');
+
   const [auth, setAuth] = useState(() => {
     const saved = sessionStorage.getItem('srm_auth');
     return saved ? JSON.parse(saved) : null;
   });
+  const [theme, setTheme] = useState(() => localStorage.getItem('srm_theme') || 'dark');
   const [loginRole, setLoginRole] = useState('student');
   const [loginId, setLoginId] = useState('');
   const [loginPass, setLoginPass] = useState('');
@@ -99,8 +423,9 @@ export default function App() {
   // Student Portal Data
   const [myRecord, setMyRecord] = useState(null);
 
-  // Admin Portal States
+  // Admin Portal States + Edit Mode
   const [students, setStudents] = useState([]);
+  const [editingRollNo, setEditingRollNo] = useState(null);
   const [rollNo, setRollNo] = useState('');
   const [regNo, setRegNo] = useState('');
   const [studentPassword, setStudentPassword] = useState('');
@@ -112,13 +437,54 @@ export default function App() {
   const [universityName, setUniversityName] = useState('Maulana Abul Kalam Azad University of Technology (MAKAUT)');
   const [selectedYear, setSelectedYear] = useState('1st Year');
   const [selectedSem, setSelectedSem] = useState('2nd Semester');
-  const [chosenSubjects, setChosenSubjects] = useState(MAKAUT_CURRICULUM['1st Year']['2nd Semester']);
+
+  const defaultSemData = MAKAUT_CURRICULUM['1st Year']['2nd Semester'];
+  const [theorySubjects, setTheorySubjects] = useState(defaultSemData.theory);
+  const [caMarks, setCaMarks] = useState(defaultSemData.theory.map(() => ''));
+  const [theoryEseMarks, setTheoryEseMarks] = useState(defaultSemData.theory.map(() => ''));
+
+  const [labSubjects, setLabSubjects] = useState(defaultSemData.lab);
+  const [pcaMarks, setPcaMarks] = useState(defaultSemData.lab.map(() => ''));
+  const [labEseMarks, setLabEseMarks] = useState(defaultSemData.lab.map(() => ''));
+
   const [photo, setPhoto] = useState('');
-  const [caMarks, setCaMarks] = useState(['', '', '', '', '']);
-  const [eseMarks, setEseMarks] = useState(['', '', '', '', '']);
   const [searchRoll, setSearchRoll] = useState('');
   const [selectedStudent, setSelectedStudent] = useState(null);
-  const [log, setLog] = useState('C++17 Examination Engine • Admin & Student Portal Active');
+  const [log, setLog] = useState('C++17 Examination Engine • QR Verification & Edit Mode Active');
+
+  useEffect(() => {
+    document.body.setAttribute('data-theme', theme);
+    localStorage.setItem('srm_theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    fetch(THEME_URL)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.theme) setTheme(d.theme);
+      })
+      .catch(() => {});
+  }, []);
+
+  if (verifyRollParam) {
+    return <PublicVerificationScreen rollNo={verifyRollParam} />;
+  }
+
+  const handleThemeToggle = async () => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(nextTheme);
+    try {
+      const res = await fetch(ADMIN_THEME_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ theme: nextTheme })
+      });
+      const data = await res.json();
+      if (data.message) setLog(`🎨 ${data.message}`);
+    } catch {
+      setLog('Theme updated locally');
+    }
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -230,7 +596,7 @@ export default function App() {
           <div className="header-identity" style={{ marginBottom: '22px' }}>
             <div className="gold-letter-badge">SR</div>
             <div>
-              <h1 style={{ fontSize: '1.45rem', color: '#f8fafc', margin: 0 }}>
+              <h1 style={{ fontSize: '1.45rem', margin: 0 }}>
                 Student Result Portal
               </h1>
               <p className="sub-institution" style={{ marginTop: '4px' }}>
@@ -282,7 +648,6 @@ export default function App() {
                   type="button"
                   className="toggle-pass-btn"
                   onClick={() => setShowPass(!showPass)}
-                  title={showPass ? 'Hide Password' : 'Show Password'}
                 >
                   {showPass ? '🙈' : '👁️'}
                 </button>
@@ -304,9 +669,9 @@ export default function App() {
             </button>
           </form>
 
-          <p style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '14px', textAlign: 'center' }}>
+          <p style={{ fontSize: '0.78rem', opacity: 0.75, marginTop: '14px', textAlign: 'center' }}>
             {loginRole === 'admin'
-              ? 'Admin has full control to publish, rank, and manage all student records.'
+              ? 'Admin has full control to publish, rank, edit, and manage all student records.'
               : 'Students can log in using their University Roll No. & assigned Password (default: Registration No.).'}
           </p>
         </div>
@@ -343,106 +708,7 @@ export default function App() {
           </div>
         ) : (
           <div className="grade-modal official-wide" style={{ margin: '20px auto', position: 'static' }}>
-            <div className="gold-double-border">
-              <div className="modal-head">
-                <div className="modal-univ">{myRecord.universityName}</div>
-                <div className="modal-col">{myRecord.collegeName}</div>
-                <div className="modal-ribbon">
-                  PROVISIONAL GRADE CARD • B.TECH IN COMPUTER SCIENCE &amp; ENGINEERING
-                </div>
-              </div>
-
-              <div className="modal-bio">
-                <div className="bio-lines">
-                  <div><span>NAME OF CANDIDATE:</span> <strong>{myRecord.name.toUpperCase()}</strong></div>
-                  <div><span>UNIVERSITY ROLL NO.:</span> <strong className="mono">{myRecord.rollNo}</strong></div>
-                  <div><span>REGISTRATION NO.:</span> <strong className="mono">{myRecord.regNo || '—'}</strong></div>
-                  <div><span>YEAR &amp; SEMESTER:</span> <strong>{myRecord.year} — {myRecord.semester} ({myRecord.session})</strong></div>
-                  <div><span>FATHER&apos;S NAME:</span> <strong>{myRecord.fatherName || '—'}</strong></div>
-                  <div><span>MOTHER&apos;S NAME:</span> <strong>{myRecord.motherName || '—'}</strong></div>
-                </div>
-                {myRecord.photo && (
-                  <img src={myRecord.photo} alt="Candidate" className="modal-photo" />
-                )}
-              </div>
-
-              <table className="modal-table">
-                <thead>
-                  <tr>
-                    <th>PAPER CODE</th>
-                    <th>SUBJECT TITLE</th>
-                    <th>CA (30)</th>
-                    <th>ESE (70)</th>
-                    <th>TOTAL (100)</th>
-                    <th>GRADE</th>
-                    <th>POINTS</th>
-                    <th>CREDIT</th>
-                    <th>CR. PTS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(myRecord.subjects && myRecord.subjects.length === 5
-                    ? myRecord.subjects
-                    : MAKAUT_CURRICULUM['1st Year']['2nd Semester']
-                  ).map((sub, i) => (
-                    <tr key={sub.code + i}>
-                      <td className="mono">{sub.code}</td>
-                      <td>{sub.name}</td>
-                      <td className="mono">{myRecord.internalMarks ? myRecord.internalMarks[i] : '—'}</td>
-                      <td className="mono">{myRecord.endSemMarks ? myRecord.endSemMarks[i] : '—'}</td>
-                      <td className="mono"><strong>{myRecord.marks[i]}</strong></td>
-                      <td><strong>{myRecord.subGrades ? myRecord.subGrades[i] : '—'}</strong></td>
-                      <td className="mono">{myRecord.gradePoints ? myRecord.gradePoints[i] : '—'}</td>
-                      <td className="mono">{Number(sub.credits || 3).toFixed(1)}</td>
-                      <td className="mono">
-                        {myRecord.creditPoints ? Number(myRecord.creditPoints[i]).toFixed(1) : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <div className="modal-stats">
-                <div>
-                  <span>TOTAL CREDITS</span>
-                  <strong className="mono">{Number(myRecord.totalCredits || 0).toFixed(1)}</strong>
-                </div>
-                <div>
-                  <span>CREDIT POINTS</span>
-                  <strong className="mono">{Number(myRecord.totalCreditPoints || 0).toFixed(1)}</strong>
-                </div>
-                <div>
-                  <span>SGPA (10-SCALE)</span>
-                  <strong className="mono gold-sgpa">{Number(myRecord.sgpa || 0).toFixed(2)}</strong>
-                </div>
-                <div>
-                  <span>RESULT STATUS</span>
-                  <strong className={myRecord.status && myRecord.status.startsWith('PASS') ? 'pass-c' : 'fail-c'}>
-                    {myRecord.status}
-                  </strong>
-                </div>
-              </div>
-
-              <div className="sign-footer">
-                <div>
-                  <div className="sign-rule"></div>
-                  <span>Student Signature</span>
-                </div>
-                <div className="grade-legend">
-                  O: 90-100 (10) | E: 80-89 (9) | A: 70-79 (8) | B: 60-69 (7) | C: 50-59 (6) | D: 40-49 (5) | F: &lt;40 (2)
-                </div>
-                <div>
-                  <div className="sign-rule"></div>
-                  <span>Controller of Examinations</span>
-                </div>
-              </div>
-
-              <div className="modal-footer-btns no-print">
-                <button className="btn-solid-gold" onClick={() => window.print()}>
-                  🖨️ Print Official Grade Card
-                </button>
-              </div>
-            </div>
+            <GradeCardView student={myRecord} showClose={false} />
           </div>
         )}
       </div>
@@ -450,28 +716,109 @@ export default function App() {
   }
 
   // --- ADMIN FULL CONTROL VIEW ---
+  const applyCurriculum = (yr, sem) => {
+    const semObj = MAKAUT_CURRICULUM[yr][sem];
+    setTheorySubjects(semObj.theory);
+    setCaMarks(semObj.theory.map(() => ''));
+    setTheoryEseMarks(semObj.theory.map(() => ''));
+    setLabSubjects(semObj.lab);
+    setPcaMarks(semObj.lab.map(() => ''));
+    setLabEseMarks(semObj.lab.map(() => ''));
+  };
+
+  const resetForm = () => {
+    setEditingRollNo(null);
+    setRollNo('');
+    setRegNo('');
+    setStudentPassword('');
+    setName('');
+    setFatherName('');
+    setMotherName('');
+    setPhoto('');
+    applyCurriculum(selectedYear, selectedSem);
+  };
+
+  // Load Student into Left Form for Editing Marks or Password
+  const handleEditClick = (st) => {
+    setEditingRollNo(st.rollNo);
+    setRollNo(st.rollNo);
+    setRegNo(st.regNo || '');
+    setStudentPassword('');
+    setSession(st.session || '2025-26');
+    setName(st.name || '');
+    setFatherName(st.fatherName || '');
+    setMotherName(st.motherName || '');
+    setCollegeName(st.collegeName || 'Budge Budge Institute of Technology (BBIT)');
+    setUniversityName(st.universityName || 'Maulana Abul Kalam Azad University of Technology (MAKAUT)');
+    if (st.year && MAKAUT_CURRICULUM[st.year]) setSelectedYear(st.year);
+    if (st.semester) setSelectedSem(st.semester);
+    setPhoto(st.photo || '');
+
+    const thSubs = [];
+    const thCa = [];
+    const thEse = [];
+    const lbSubs = [];
+    const lbPca = [];
+    const lbEse = [];
+
+    (st.subjects || []).forEach((sub, i) => {
+      const isLab =
+        sub.type === 'lab' ||
+        sub.name.toLowerCase().includes('lab') ||
+        sub.name.toLowerCase().includes('project') ||
+        sub.name.toLowerCase().includes('viva');
+      if (isLab) {
+        lbSubs.push({ ...sub, type: 'lab' });
+        lbPca.push(st.internalMarks ? String(st.internalMarks[i]) : '');
+        lbEse.push(st.endSemMarks ? String(st.endSemMarks[i]) : '');
+      } else {
+        thSubs.push({ ...sub, type: 'theory' });
+        thCa.push(st.internalMarks ? String(st.internalMarks[i]) : '');
+        thEse.push(st.endSemMarks ? String(st.endSemMarks[i]) : '');
+      }
+    });
+
+    if (thSubs.length > 0) {
+      setTheorySubjects(thSubs);
+      setCaMarks(thCa);
+      setTheoryEseMarks(thEse);
+    }
+    if (lbSubs.length > 0) {
+      setLabSubjects(lbSubs);
+      setPcaMarks(lbPca);
+      setLabEseMarks(lbEse);
+    }
+
+    setLog(`✏️ Editing record for ${st.name} (${st.rollNo}) — Modify marks/password & click Update`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleYearChange = (newYear) => {
     setSelectedYear(newYear);
     const firstSem = Object.keys(MAKAUT_CURRICULUM[newYear])[0];
     setSelectedSem(firstSem);
-    setChosenSubjects(MAKAUT_CURRICULUM[newYear][firstSem]);
-    setCaMarks(['', '', '', '', '']);
-    setEseMarks(['', '', '', '', '']);
+    applyCurriculum(newYear, firstSem);
   };
 
   const handleSemChange = (newSem) => {
     setSelectedSem(newSem);
-    setChosenSubjects(MAKAUT_CURRICULUM[selectedYear][newSem]);
-    setCaMarks(['', '', '', '', '']);
-    setEseMarks(['', '', '', '', '']);
+    applyCurriculum(selectedYear, newSem);
   };
 
-  const handleSubjectChoice = (index, code) => {
-    const found = ALL_MAKAUT_SUBJECTS.find((s) => s.code === code);
+  const handleTheorySubjectChoice = (index, code) => {
+    const found = ALL_THEORY_SUBJECTS.find((s) => s.code === code);
     if (!found) return;
-    const updated = [...chosenSubjects];
+    const updated = [...theorySubjects];
     updated[index] = found;
-    setChosenSubjects(updated);
+    setTheorySubjects(updated);
+  };
+
+  const handleLabSubjectChoice = (index, code) => {
+    const found = ALL_LAB_SUBJECTS.find((s) => s.code === code);
+    if (!found) return;
+    const updated = [...labSubjects];
+    updated[index] = found;
+    setLabSubjects(updated);
   };
 
   const handlePhotoUpload = (e) => {
@@ -482,19 +829,8 @@ export default function App() {
     reader.readAsDataURL(file);
   };
 
-  const handleCaChange = (index, val) => {
-    const updated = [...caMarks];
-    updated[index] = val;
-    setCaMarks(updated);
-  };
-
-  const handleEseChange = (index, val) => {
-    const updated = [...eseMarks];
-    updated[index] = val;
-    setEseMarks(updated);
-  };
-
   const fillSampleCandidate = () => {
+    setEditingRollNo(null);
     setRollNo('27600125019');
     setRegNo('252760110110');
     setStudentPassword('mithun123');
@@ -506,20 +842,36 @@ export default function App() {
     setUniversityName('Maulana Abul Kalam Azad University of Technology (MAKAUT)');
     setSelectedYear('1st Year');
     setSelectedSem('2nd Semester');
-    setChosenSubjects(MAKAUT_CURRICULUM['1st Year']['2nd Semester']);
-    setCaMarks(['27', '28', '26', '29', '28']);
-    setEseMarks(['61', '63', '60', '65', '64']);
+    const semObj = MAKAUT_CURRICULUM['1st Year']['2nd Semester'];
+    setTheorySubjects(semObj.theory);
+    setCaMarks(['27', '28', '26', '29']);
+    setTheoryEseMarks(['61', '63', '60', '65']);
+    setLabSubjects(semObj.lab);
+    setPcaMarks(['37', '38', '36']);
+    setLabEseMarks(['55', '57', '54']);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const res = await fetch(API_URL, {
-      method: 'POST',
+
+    const combinedSubjects = [
+      ...theorySubjects.map((s) => ({ ...s, type: 'theory' })),
+      ...labSubjects.map((s) => ({ ...s, type: 'lab' }))
+    ];
+    const combinedInternal = [...caMarks.map(Number), ...pcaMarks.map(Number)];
+    const combinedEse = [...theoryEseMarks.map(Number), ...labEseMarks.map(Number)];
+
+    const isEditing = Boolean(editingRollNo);
+    const endpoint = isEditing ? `${API_URL}/${editingRollNo}` : API_URL;
+    const method = isEditing ? 'PUT' : 'POST';
+
+    const res = await fetch(endpoint, {
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         rollNo: rollNo.trim(),
         regNo: regNo.trim(),
-        password: studentPassword.trim() || regNo.trim(),
+        password: studentPassword.trim() || (isEditing ? '' : regNo.trim()),
         session: session.trim(),
         name: name.trim(),
         fatherName: fatherName.trim(),
@@ -528,10 +880,10 @@ export default function App() {
         universityName: universityName.trim(),
         year: selectedYear,
         semester: selectedSem,
-        subjects: chosenSubjects,
+        subjects: combinedSubjects,
         photo,
-        internalMarks: caMarks.map(Number),
-        endSemMarks: eseMarks.map(Number)
+        internalMarks: combinedInternal,
+        endSemMarks: combinedEse
       })
     });
     const data = await res.json();
@@ -539,16 +891,12 @@ export default function App() {
       alert(data.error);
       setLog(`C++ Validation Alert: ${data.error}`);
     } else {
-      setLog(`Published SGPA ${Number(data.student.sgpa).toFixed(2)} for ${data.student.name} (Student Login ID: ${data.student.rollNo})`);
-      setRollNo('');
-      setRegNo('');
-      setStudentPassword('');
-      setName('');
-      setFatherName('');
-      setMotherName('');
-      setPhoto('');
-      setCaMarks(['', '', '', '', '']);
-      setEseMarks(['', '', '', '', '']);
+      setLog(
+        isEditing
+          ? `✅ Updated & recalculated SGPA ${Number(data.student.sgpa).toFixed(2)} for ${data.student.name}`
+          : `Published SGPA ${Number(data.student.sgpa).toFixed(2)} for ${data.student.name}`
+      );
+      resetForm();
       fetchStudents();
     }
   };
@@ -597,6 +945,9 @@ export default function App() {
             <span className="green-dot"></span>
             Admin Full Control
           </span>
+          <button onClick={handleThemeToggle} className="btn-outline-gold">
+            {theme === 'dark' ? '☀️ White-Gold Theme' : '🌙 Dark-Gold Theme'}
+          </button>
           <button
             onClick={() => { setShowChangePassModal(true); setPassChangeMsg(''); }}
             className="btn-outline-gold"
@@ -641,12 +992,18 @@ export default function App() {
         <aside className="luxury-panel">
           <div className="panel-title-row">
             <div>
-              <h2>Examination Marks Entry</h2>
-              <p>Create Student Login &amp; enter CA (30) + ESE (70)</p>
+              <h2>{editingRollNo ? `✏️ Edit Record (${editingRollNo})` : 'Examination Marks Entry'}</h2>
+              <p>Theory (CA + Theory) &amp; Lab (PCA + Practical)</p>
             </div>
-            <button type="button" className="btn-demo" onClick={fillSampleCandidate}>
-              Auto-Fill Demo
-            </button>
+            {editingRollNo ? (
+              <button type="button" className="btn-demo" onClick={resetForm}>
+                Cancel Edit
+              </button>
+            ) : (
+              <button type="button" className="btn-demo" onClick={fillSampleCandidate}>
+                Auto-Fill Demo
+              </button>
+            )}
           </div>
 
           <form onSubmit={handleSubmit}>
@@ -671,6 +1028,7 @@ export default function App() {
                   placeholder="27600125019"
                   value={rollNo}
                   onChange={(e) => setRollNo(e.target.value)}
+                  disabled={Boolean(editingRollNo)}
                   required
                 />
               </div>
@@ -688,10 +1046,10 @@ export default function App() {
 
             <div className="row-2">
               <div className="field-box">
-                <label>STUDENT LOGIN PASSWORD</label>
+                <label>{editingRollNo ? 'RESET STUDENT PASSWORD (OPTIONAL)' : 'STUDENT LOGIN PASSWORD'}</label>
                 <input
                   type="text"
-                  placeholder="Default: Reg No. if left blank"
+                  placeholder={editingRollNo ? 'Leave blank to keep old password' : 'Default: Reg No. if left blank'}
                   value={studentPassword}
                   onChange={(e) => setStudentPassword(e.target.value)}
                 />
@@ -789,17 +1147,17 @@ export default function App() {
               />
             </div>
 
-            <div className="section-sep">SUBJECTS • CA (MAX 30) + ESE (MAX 70)</div>
+            <div className="section-sep">📘 THEORY SUBJECTS • CA (MAX 30) + THEORY ESE (MAX 70)</div>
             <div className="marks-container">
-              {chosenSubjects.map((sub, i) => (
-                <div className="mark-line-college" key={i}>
+              {theorySubjects.map((sub, i) => (
+                <div className="mark-line-college" key={'th-' + i}>
                   <div className="sub-select-row">
                     <select
                       className="subject-picker"
                       value={sub.code}
-                      onChange={(e) => handleSubjectChoice(i, e.target.value)}
+                      onChange={(e) => handleTheorySubjectChoice(i, e.target.value)}
                     >
-                      {ALL_MAKAUT_SUBJECTS.map((opt) => (
+                      {ALL_THEORY_SUBJECTS.map((opt) => (
                         <option key={opt.code} value={opt.code}>
                           {opt.code} — {opt.name} ({opt.credits} Cr)
                         </option>
@@ -813,16 +1171,24 @@ export default function App() {
                       max="30"
                       placeholder="CA (30)"
                       value={caMarks[i]}
-                      onChange={(e) => handleCaChange(i, e.target.value)}
+                      onChange={(e) => {
+                        const up = [...caMarks];
+                        up[i] = e.target.value;
+                        setCaMarks(up);
+                      }}
                       required
                     />
                     <input
                       type="number"
                       min="0"
                       max="70"
-                      placeholder="ESE (70)"
-                      value={eseMarks[i]}
-                      onChange={(e) => handleEseChange(i, e.target.value)}
+                      placeholder="Theory (70)"
+                      value={theoryEseMarks[i]}
+                      onChange={(e) => {
+                        const up = [...theoryEseMarks];
+                        up[i] = e.target.value;
+                        setTheoryEseMarks(up);
+                      }}
                       required
                     />
                   </div>
@@ -830,8 +1196,61 @@ export default function App() {
               ))}
             </div>
 
-            <button type="submit" className="btn-gold-submit">
-              Compute SGPA via C++ &amp; Publish Result
+            <div className="section-sep" style={{ marginTop: '16px' }}>
+              🔬 LABORATORY SUBJECTS • PCA (MAX 40) + LAB ESE (MAX 60)
+            </div>
+            <div className="marks-container">
+              {labSubjects.map((sub, i) => (
+                <div className="mark-line-college" key={'lab-' + i}>
+                  <div className="sub-select-row">
+                    <select
+                      className="subject-picker"
+                      value={sub.code}
+                      onChange={(e) => handleLabSubjectChoice(i, e.target.value)}
+                    >
+                      {ALL_LAB_SUBJECTS.map((opt) => (
+                        <option key={opt.code} value={opt.code}>
+                          {opt.code} — {opt.name} ({opt.credits} Cr)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="dual-marks-inputs">
+                    <input
+                      type="number"
+                      min="0"
+                      max="40"
+                      placeholder="PCA (40)"
+                      value={pcaMarks[i]}
+                      onChange={(e) => {
+                        const up = [...pcaMarks];
+                        up[i] = e.target.value;
+                        setPcaMarks(up);
+                      }}
+                      required
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      max="60"
+                      placeholder="Lab ESE (60)"
+                      value={labEseMarks[i]}
+                      onChange={(e) => {
+                        const up = [...labEseMarks];
+                        up[i] = e.target.value;
+                        setLabEseMarks(up);
+                      }}
+                      required
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button type="submit" className="btn-gold-submit" style={{ marginTop: '14px' }}>
+              {editingRollNo
+                ? '💾 Recalculate via C++ & Update Record'
+                : 'Compute SGPA via C++ & Publish Result'}
             </button>
           </form>
         </aside>
@@ -872,60 +1291,70 @@ export default function App() {
                 {students.length === 0 ? (
                   <tr>
                     <td colSpan="7" className="empty-ledger">
-                      No published results yet. Enter CA (30) + ESE (70) marks on the left panel.
+                      No published results yet. Enter Theory (CA + Theory) &amp; Lab (PCA + Lab) marks on the left.
                     </td>
                   </tr>
                 ) : (
-                  students.map((s, idx) => (
-                    <tr key={s.rollNo}>
-                      <td>
-                        <span className={`rank-tag ${idx === 0 ? 'first' : ''}`}>#{idx + 1}</span>
-                      </td>
-                      <td>
-                        <div className="cand-cell">
-                          {s.photo ? (
-                            <img src={s.photo} alt={s.name} className="cand-img" />
-                          ) : (
-                            <div className="cand-monogram">{s.name.charAt(0).toUpperCase()}</div>
-                          )}
-                          <div>
-                            <div className="cand-name">{s.name}</div>
-                            <div className="cand-roll">Roll: {s.rollNo}</div>
-                            <div className="cand-roll">Reg: {s.regNo || '—'}</div>
+                  students.map((s, idx) => {
+                    const maxT = (s.subjects ? s.subjects.length : 5) * 100;
+                    return (
+                      <tr key={s.rollNo}>
+                        <td>
+                          <span className={`rank-tag ${idx === 0 ? 'first' : ''}`}>#{idx + 1}</span>
+                        </td>
+                        <td>
+                          <div className="cand-cell">
+                            {s.photo ? (
+                              <img src={s.photo} alt={s.name} className="cand-img" />
+                            ) : (
+                              <div className="cand-monogram">{s.name.charAt(0).toUpperCase()}</div>
+                            )}
+                            <div>
+                              <div className="cand-name">{s.name}</div>
+                              <div className="cand-roll">Roll: {s.rollNo}</div>
+                              <div className="cand-roll">Reg: {s.regNo || '—'}</div>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td>
-                        <div className="sem-badge-inline">
-                          B.Tech CSE • {s.year} ({s.semester}) • {s.session}
-                        </div>
-                        <div className="parents-txt">
-                          <strong>F:</strong> {s.fatherName || '—'} &nbsp;|&nbsp; <strong>M:</strong> {s.motherName || '—'}
-                        </div>
-                        <div className="college-txt">{s.collegeName || '—'}</div>
-                      </td>
-                      <td>
-                        <div className="mono-total">{s.total}/500</div>
-                        <div className="mono-pct">{Number(s.percentage).toFixed(2)}%</div>
-                      </td>
-                      <td>
-                        <span className="sgpa-pill">{Number(s.sgpa || 0).toFixed(2)}</span>
-                      </td>
-                      <td>
-                        <span className={`status-tag ${s.status && s.status.startsWith('PASS') ? 'pass' : 'fail'}`}>
-                          {s.status}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <button className="btn-card-view" onClick={() => setSelectedStudent(s)}>
-                          Grade Card
-                        </button>
-                        <button className="btn-del-row" onClick={() => handleDelete(s.rollNo)}>
-                          Delete
-                        </button>
-                      </td>
-                    </tr>
-                  ))
+                        </td>
+                        <td>
+                          <div className="sem-badge-inline">
+                            B.Tech CSE • {s.year} ({s.semester}) • {s.session}
+                          </div>
+                          <div className="parents-txt">
+                            <strong>F:</strong> {s.fatherName || '—'} &nbsp;|&nbsp; <strong>M:</strong> {s.motherName || '—'}
+                          </div>
+                          <div className="college-txt">{s.collegeName || '—'}</div>
+                        </td>
+                        <td>
+                          <div className="mono-total">{s.total}/{maxT}</div>
+                          <div className="mono-pct">{Number(s.percentage).toFixed(2)}%</div>
+                        </td>
+                        <td>
+                          <span className="sgpa-pill">{Number(s.sgpa || 0).toFixed(2)}</span>
+                        </td>
+                        <td>
+                          <span className={`status-tag ${s.status && s.status.startsWith('PASS') ? 'pass' : 'fail'}`}>
+                            {s.status}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <button className="btn-card-view" onClick={() => setSelectedStudent(s)}>
+                            Grade Card
+                          </button>
+                          <button
+                            className="btn-outline-gold"
+                            style={{ padding: '6px 10px', fontSize: '0.78rem', marginLeft: '6px' }}
+                            onClick={() => handleEditClick(s)}
+                          >
+                            Edit
+                          </button>
+                          <button className="btn-del-row" onClick={() => handleDelete(s.rollNo)}>
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -1001,109 +1430,11 @@ export default function App() {
       {selectedStudent && (
         <div className="modal-overlay" onClick={() => setSelectedStudent(null)}>
           <div className="grade-modal official-wide" onClick={(e) => e.stopPropagation()}>
-            <div className="gold-double-border">
-              <div className="modal-head">
-                <div className="modal-univ">{selectedStudent.universityName}</div>
-                <div className="modal-col">{selectedStudent.collegeName}</div>
-                <div className="modal-ribbon">
-                  PROVISIONAL GRADE CARD • B.TECH IN COMPUTER SCIENCE &amp; ENGINEERING
-                </div>
-              </div>
-
-              <div className="modal-bio">
-                <div className="bio-lines">
-                  <div><span>NAME OF CANDIDATE:</span> <strong>{selectedStudent.name.toUpperCase()}</strong></div>
-                  <div><span>UNIVERSITY ROLL NO.:</span> <strong className="mono">{selectedStudent.rollNo}</strong></div>
-                  <div><span>REGISTRATION NO.:</span> <strong className="mono">{selectedStudent.regNo || '—'}</strong></div>
-                  <div><span>YEAR &amp; SEMESTER:</span> <strong>{selectedStudent.year} — {selectedStudent.semester} ({selectedStudent.session})</strong></div>
-                  <div><span>FATHER&apos;S NAME:</span> <strong>{selectedStudent.fatherName || '—'}</strong></div>
-                  <div><span>MOTHER&apos;S NAME:</span> <strong>{selectedStudent.motherName || '—'}</strong></div>
-                </div>
-                {selectedStudent.photo && (
-                  <img src={selectedStudent.photo} alt="Candidate" className="modal-photo" />
-                )}
-              </div>
-
-              <table className="modal-table">
-                <thead>
-                  <tr>
-                    <th>PAPER CODE</th>
-                    <th>SUBJECT TITLE</th>
-                    <th>CA (30)</th>
-                    <th>ESE (70)</th>
-                    <th>TOTAL (100)</th>
-                    <th>GRADE</th>
-                    <th>POINTS</th>
-                    <th>CREDIT</th>
-                    <th>CR. PTS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(selectedStudent.subjects && selectedStudent.subjects.length === 5
-                    ? selectedStudent.subjects
-                    : MAKAUT_CURRICULUM['1st Year']['2nd Semester']
-                  ).map((sub, i) => (
-                    <tr key={sub.code + i}>
-                      <td className="mono">{sub.code}</td>
-                      <td>{sub.name}</td>
-                      <td className="mono">{selectedStudent.internalMarks ? selectedStudent.internalMarks[i] : '—'}</td>
-                      <td className="mono">{selectedStudent.endSemMarks ? selectedStudent.endSemMarks[i] : '—'}</td>
-                      <td className="mono"><strong>{selectedStudent.marks[i]}</strong></td>
-                      <td><strong>{selectedStudent.subGrades ? selectedStudent.subGrades[i] : '—'}</strong></td>
-                      <td className="mono">{selectedStudent.gradePoints ? selectedStudent.gradePoints[i] : '—'}</td>
-                      <td className="mono">{Number(sub.credits || 3).toFixed(1)}</td>
-                      <td className="mono">
-                        {selectedStudent.creditPoints ? Number(selectedStudent.creditPoints[i]).toFixed(1) : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <div className="modal-stats">
-                <div>
-                  <span>TOTAL CREDITS</span>
-                  <strong className="mono">{Number(selectedStudent.totalCredits || 0).toFixed(1)}</strong>
-                </div>
-                <div>
-                  <span>CREDIT POINTS</span>
-                  <strong className="mono">{Number(selectedStudent.totalCreditPoints || 0).toFixed(1)}</strong>
-                </div>
-                <div>
-                  <span>SGPA (10-SCALE)</span>
-                  <strong className="mono gold-sgpa">{Number(selectedStudent.sgpa || 0).toFixed(2)}</strong>
-                </div>
-                <div>
-                  <span>RESULT STATUS</span>
-                  <strong className={selectedStudent.status && selectedStudent.status.startsWith('PASS') ? 'pass-c' : 'fail-c'}>
-                    {selectedStudent.status}
-                  </strong>
-                </div>
-              </div>
-
-              <div className="sign-footer">
-                <div>
-                  <div className="sign-rule"></div>
-                  <span>Student Signature</span>
-                </div>
-                <div className="grade-legend">
-                  O: 90-100 (10) | E: 80-89 (9) | A: 70-79 (8) | B: 60-69 (7) | C: 50-59 (6) | D: 40-49 (5) | F: &lt;40 (2)
-                </div>
-                <div>
-                  <div className="sign-rule"></div>
-                  <span>Controller of Examinations</span>
-                </div>
-              </div>
-
-              <div className="modal-footer-btns no-print">
-                <button className="btn-solid-gold" onClick={() => window.print()}>
-                  🖨️ Print Official Grade Card
-                </button>
-                <button className="btn-outline-gold" onClick={() => setSelectedStudent(null)}>
-                  Close
-                </button>
-              </div>
-            </div>
+            <GradeCardView
+              student={selectedStudent}
+              showClose={true}
+              onClose={() => setSelectedStudent(null)}
+            />
           </div>
         </div>
       )}

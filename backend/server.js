@@ -310,6 +310,92 @@ app.get('/api/students/:rollNo', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+// 3B. Public QR Verification Route (No Login Required — For Scanning Grade Card QR)
+app.get('/api/verify/:rollNo', async (req, res) => {
+  try {
+    const student = await Student.findOne({ rollNo: req.params.rollNo.trim() });
+    if (!student) {
+      return res.status(404).json({ valid: false, error: 'Invalid or Unverified Roll Number' });
+    }
+    res.json({
+      valid: true,
+      rollNo: student.rollNo,
+      regNo: student.regNo,
+      name: student.name,
+      collegeName: student.collegeName,
+      universityName: student.universityName,
+      year: student.year,
+      semester: student.semester,
+      session: student.session,
+      total: student.total,
+      percentage: student.percentage,
+      sgpa: student.sgpa,
+      status: student.status,
+      photo: student.photo || ''
+    });
+  } catch (err) {
+    res.status(500).json({ valid: false, error: err.message });
+  }
+});
+
+// 3C. Edit / Update Student Record & Recalculate SGPA via C++ Engine (Admin Only)
+app.put('/api/students/:rollNo', async (req, res) => {
+  try {
+    const targetRoll = req.params.rollNo.trim();
+    const existing = await Student.findOne({ rollNo: targetRoll });
+    if (!existing) {
+      return res.status(404).json({ error: 'Student record not found' });
+    }
+
+    const {
+      regNo, password, session, name, fatherName, motherName,
+      collegeName, universityName, year, semester, subjects, photo,
+      internalMarks, endSemMarks
+    } = req.body;
+
+    const credits = subjects.map((s) => s.credits || 3.0);
+    const computed = await executeCpp([
+      'calc',
+      targetRoll,
+      name,
+      internalMarks.join(','),
+      endSemMarks.join(','),
+      credits.join(',')
+    ]);
+
+    existing.regNo = regNo;
+    if (password && password.trim()) {
+      existing.password = password.trim();
+    }
+    existing.session = session;
+    existing.name = computed.name;
+    existing.fatherName = fatherName;
+    existing.motherName = motherName;
+    existing.collegeName = collegeName;
+    existing.universityName = universityName;
+    existing.year = year;
+    existing.semester = semester;
+    existing.subjects = subjects;
+    if (photo !== undefined) existing.photo = photo;
+    existing.internalMarks = internalMarks;
+    existing.endSemMarks = endSemMarks;
+    existing.credits = credits;
+    existing.total = computed.total;
+    existing.percentage = computed.percentage;
+    existing.sgpa = computed.sgpa;
+    existing.grade = computed.grade;
+    existing.status = computed.status;
+
+    await existing.save();
+
+    res.json({
+      message: 'Student record recalculated via C++ & updated in MongoDB!',
+      student: existing
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // 4. Delete Student
 app.delete('/api/students/:rollNo', async (req, res) => {
