@@ -15,11 +15,19 @@ mongoose
   .then(() => console.log('MongoDB Atlas Connected Successfully'))
   .catch((err) => console.error('MongoDB Connection Error:', err.message));
 
-// Admin Credentials (Can also be set in Render Environment Variables)
-const ADMIN_ID = process.env.ADMIN_ID || 'admin';
-const ADMIN_PASS = process.env.ADMIN_PASS || 'admin123';
+// Default Admin Credentials (Fallback if not changed in DB yet)
+const DEFAULT_ADMIN_ID = process.env.ADMIN_ID || 'admin';
+const DEFAULT_ADMIN_PASS = process.env.ADMIN_PASS || 'admin123';
 
-// Student Schema (with password for Student Login)
+// Admin Settings Schema (Stores custom Admin Password permanently in MongoDB)
+const adminConfigSchema = new mongoose.Schema({
+  key: { type: String, default: 'main_admin', unique: true },
+  adminId: { type: String, required: true },
+  password: { type: String, required: true }
+});
+const AdminConfig = mongoose.model('AdminConfig', adminConfigSchema);
+
+// Student Schema
 const studentSchema = new mongoose.Schema({
   rollNo: { type: String, required: true, unique: true },
   regNo: { type: String, required: true },
@@ -43,7 +51,6 @@ const studentSchema = new mongoose.Schema({
   grade: String,
   status: String
 });
-
 const Student = mongoose.model('Student', studentSchema);
 
 const cppBinary = path.join(
@@ -75,19 +82,37 @@ function executeCpp(args, stdinData = '') {
   });
 }
 
+// Helper to get active Admin credentials from MongoDB or Env
+async function getAdminCredentials() {
+  let config = await AdminConfig.findOne({ key: 'main_admin' });
+  if (!config) {
+    config = await AdminConfig.create({
+      key: 'main_admin',
+      adminId: DEFAULT_ADMIN_ID,
+      password: DEFAULT_ADMIN_PASS
+    });
+  }
+  return config;
+}
+
 // 0. Unified Login Route (Admin & Student User)
 app.post('/api/login', async (req, res) => {
   try {
     const { role, userId, password } = req.body;
 
     if (role === 'admin') {
-      if (userId === ADMIN_ID && password === ADMIN_PASS) {
-        return res.json({ role: 'admin', name: 'Controller of Examinations (Admin)' });
+      const admin = await getAdminCredentials();
+      if (userId.trim() === admin.adminId && password === admin.password) {
+        return res.json({
+          role: 'admin',
+          adminId: admin.adminId,
+          name: 'Controller of Examinations (Admin)'
+        });
       }
       return res.status(401).json({ error: 'Invalid Admin ID or Password' });
     }
 
-    // Student User Login (User ID = Roll No)
+    // Student User Login
     const student = await Student.findOne({ rollNo: userId.trim() });
     if (!student) {
       return res.status(404).json({ error: 'Student Roll Number not found' });
@@ -106,7 +131,35 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-// 1. Add Student (Admin Only) -> C++ calculates SGPA & saves to MongoDB Atlas
+// 0B. Change Admin Password Route (Saves permanently in MongoDB Atlas)
+app.post('/api/admin/change-password', async (req, res) => {
+  try {
+    const { currentPassword, newAdminId, newPassword } = req.body;
+    const admin = await getAdminCredentials();
+
+    if (currentPassword !== admin.password) {
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
+    if (!newPassword || newPassword.trim().length < 4) {
+      return res.status(400).json({ error: 'New password must be at least 4 characters' });
+    }
+
+    if (newAdminId && newAdminId.trim()) {
+      admin.adminId = newAdminId.trim();
+    }
+    admin.password = newPassword.trim();
+    await admin.save();
+
+    res.json({
+      message: 'Admin credentials updated permanently in MongoDB!',
+      adminId: admin.adminId
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 1. Add Student (Admin Only)
 app.post('/api/students', async (req, res) => {
   try {
     const {
@@ -178,7 +231,7 @@ app.post('/api/students', async (req, res) => {
   }
 });
 
-// 2. Get All / Merit List (Sorted by SGPA via C++ Merge Sort)
+// 2. Get All / Merit List
 app.get('/api/students', async (req, res) => {
   try {
     const rows = await Student.find({});
@@ -220,7 +273,7 @@ app.get('/api/students', async (req, res) => {
   }
 });
 
-// 3. Search / Fetch Single Student by Roll No (Used for Student User Dashboard too)
+// 3. Search / Fetch Single Student
 app.get('/api/students/:rollNo', async (req, res) => {
   try {
     const rows = await Student.find({});
@@ -258,7 +311,7 @@ app.get('/api/students/:rollNo', async (req, res) => {
   }
 });
 
-// 4. Delete Student (Admin Only)
+// 4. Delete Student
 app.delete('/api/students/:rollNo', async (req, res) => {
   try {
     await Student.deleteOne({ rollNo: req.params.rollNo });

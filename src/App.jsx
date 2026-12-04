@@ -4,6 +4,7 @@ import './App.css';
 const BASE_URL = 'https://student-result-management-egwj.onrender.com';
 const API_URL = `${BASE_URL}/api/students`;
 const LOGIN_URL = `${BASE_URL}/api/login`;
+const CHANGE_PASS_URL = `${BASE_URL}/api/admin/change-password`;
 
 const MAKAUT_CURRICULUM = {
   '1st Year': {
@@ -77,19 +78,25 @@ const ALL_MAKAUT_SUBJECTS = Object.values(MAKAUT_CURRICULUM).flatMap((sems) =>
 );
 
 export default function App() {
-  // Auth State (Saved in sessionStorage so refresh stays logged in)
   const [auth, setAuth] = useState(() => {
     const saved = sessionStorage.getItem('srm_auth');
     return saved ? JSON.parse(saved) : null;
   });
   const [loginRole, setLoginRole] = useState('student');
-  const [showPass, setShowPass] = useState(false);
   const [loginId, setLoginId] = useState('');
   const [loginPass, setLoginPass] = useState('');
+  const [showPass, setShowPass] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
 
-  // Student User Portal Data
+  // Admin Change Password Modal States
+  const [showChangePassModal, setShowChangePassModal] = useState(false);
+  const [currentAdminPass, setCurrentAdminPass] = useState('');
+  const [newAdminId, setNewAdminId] = useState('');
+  const [newAdminPass, setNewAdminPass] = useState('');
+  const [passChangeMsg, setPassChangeMsg] = useState('');
+
+  // Student Portal Data
   const [myRecord, setMyRecord] = useState(null);
 
   // Admin Portal States
@@ -150,6 +157,37 @@ export default function App() {
     sessionStorage.removeItem('srm_auth');
   };
 
+  const handleAdminPasswordChange = async (e) => {
+    e.preventDefault();
+    setPassChangeMsg('');
+    try {
+      const res = await fetch(CHANGE_PASS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentPassword: currentAdminPass,
+          newAdminId: newAdminId.trim(),
+          newPassword: newAdminPass
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setPassChangeMsg(`❌ ${data.error}`);
+      } else {
+        setPassChangeMsg(`✅ ${data.message}`);
+        setCurrentAdminPass('');
+        setNewAdminId('');
+        setNewAdminPass('');
+        setTimeout(() => {
+          setShowChangePassModal(false);
+          setPassChangeMsg('');
+        }, 1500);
+      }
+    } catch {
+      setPassChangeMsg('❌ Error connecting to server');
+    }
+  };
+
   const fetchStudents = async (sortRank = false) => {
     try {
       const res = await fetch(`${API_URL}${sortRank ? '?sort=rank' : ''}`);
@@ -185,7 +223,6 @@ export default function App() {
   }, [auth]);
 
   // --- LOGIN SCREEN ---
- // --- LOGIN SCREEN ---
   if (!auth) {
     return (
       <div className="luxury-wrapper" style={{ maxWidth: '500px', margin: '60px auto' }}>
@@ -560,7 +597,12 @@ export default function App() {
             <span className="green-dot"></span>
             Admin Full Control
           </span>
-          <span className="gold-pill">C++ DSA Engine</span>
+          <button
+            onClick={() => { setShowChangePassModal(true); setPassChangeMsg(''); }}
+            className="btn-outline-gold"
+          >
+            🔑 Change Password
+          </button>
           <button onClick={handleLogout} className="btn-outline-gold">
             Logout
           </button>
@@ -891,6 +933,71 @@ export default function App() {
         </main>
       </div>
 
+      {/* Admin Change Password Modal */}
+      {showChangePassModal && (
+        <div className="modal-overlay" onClick={() => setShowChangePassModal(false)}>
+          <div
+            className="luxury-panel"
+            style={{ maxWidth: '420px', width: '90%', padding: '28px' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 style={{ marginBottom: '6px' }}>🔑 Update Admin Credentials</h2>
+            <p style={{ fontSize: '0.82rem', opacity: 0.75, marginBottom: '18px' }}>
+              Changes save permanently in MongoDB Atlas.
+            </p>
+            <form onSubmit={handleAdminPasswordChange}>
+              <div className="field-box">
+                <label>CURRENT PASSWORD</label>
+                <input
+                  type="password"
+                  placeholder="Enter current password"
+                  value={currentAdminPass}
+                  onChange={(e) => setCurrentAdminPass(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="field-box">
+                <label>NEW ADMIN ID (OPTIONAL)</label>
+                <input
+                  type="text"
+                  placeholder="Leave blank to keep current ID"
+                  value={newAdminId}
+                  onChange={(e) => setNewAdminId(e.target.value)}
+                />
+              </div>
+              <div className="field-box">
+                <label>NEW PASSWORD</label>
+                <input
+                  type="password"
+                  placeholder="Enter new password"
+                  value={newAdminPass}
+                  onChange={(e) => setNewAdminPass(e.target.value)}
+                  required
+                />
+              </div>
+              {passChangeMsg && (
+                <div style={{ fontSize: '0.85rem', marginBottom: '12px', color: '#e5c158' }}>
+                  {passChangeMsg}
+                </div>
+              )}
+              <div className="row-2">
+                <button type="submit" className="btn-solid-gold">
+                  Save Password
+                </button>
+                <button
+                  type="button"
+                  className="btn-outline-gold"
+                  onClick={() => setShowChangePassModal(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Official Provisional Grade Card Modal */}
       {selectedStudent && (
         <div className="modal-overlay" onClick={() => setSelectedStudent(null)}>
           <div className="grade-modal official-wide" onClick={(e) => e.stopPropagation()}>
