@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import './App.css';
 
-const API_URL = 'https://student-result-management-egwj.onrender.com/api/students';
+const BASE_URL = 'https://student-result-management-egwj.onrender.com';
+const API_URL = `${BASE_URL}/api/students`;
+const LOGIN_URL = `${BASE_URL}/api/login`;
 
-// Official MAKAUT B.Tech (CSE) Curriculum with Subject Credits
 const MAKAUT_CURRICULUM = {
   '1st Year': {
     '1st Semester': [
@@ -76,9 +77,25 @@ const ALL_MAKAUT_SUBJECTS = Object.values(MAKAUT_CURRICULUM).flatMap((sems) =>
 );
 
 export default function App() {
+  // Auth State (Saved in sessionStorage so refresh stays logged in)
+  const [auth, setAuth] = useState(() => {
+    const saved = sessionStorage.getItem('srm_auth');
+    return saved ? JSON.parse(saved) : null;
+  });
+  const [loginRole, setLoginRole] = useState('student');
+  const [loginId, setLoginId] = useState('');
+  const [loginPass, setLoginPass] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  // Student User Portal Data
+  const [myRecord, setMyRecord] = useState(null);
+
+  // Admin Portal States
   const [students, setStudents] = useState([]);
   const [rollNo, setRollNo] = useState('');
   const [regNo, setRegNo] = useState('');
+  const [studentPassword, setStudentPassword] = useState('');
   const [session, setSession] = useState('2025-26');
   const [name, setName] = useState('');
   const [fatherName, setFatherName] = useState('');
@@ -89,11 +106,48 @@ export default function App() {
   const [selectedSem, setSelectedSem] = useState('2nd Semester');
   const [chosenSubjects, setChosenSubjects] = useState(MAKAUT_CURRICULUM['1st Year']['2nd Semester']);
   const [photo, setPhoto] = useState('');
-  const [caMarks, setCaMarks] = useState(['', '', '', '', '']);   // Internal (Out of 30)
-  const [eseMarks, setEseMarks] = useState(['', '', '', '', '']); // End-Sem (Out of 70)
+  const [caMarks, setCaMarks] = useState(['', '', '', '', '']);
+  const [eseMarks, setEseMarks] = useState(['', '', '', '', '']);
   const [searchRoll, setSearchRoll] = useState('');
   const [selectedStudent, setSelectedStudent] = useState(null);
-  const [log, setLog] = useState('C++17 Examination Engine • CA (30) + ESE (70) & SGPA Grading Ready');
+  const [log, setLog] = useState('C++17 Examination Engine • Admin & Student Portal Active');
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoginError('');
+    setLoginLoading(true);
+    try {
+      const res = await fetch(LOGIN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: loginRole,
+          userId: loginId.trim(),
+          password: loginPass
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setLoginError(data.error || 'Login failed');
+      } else {
+        setAuth(data);
+        sessionStorage.setItem('srm_auth', JSON.stringify(data));
+        setLoginId('');
+        setLoginPass('');
+      }
+    } catch {
+      setLoginError('Server waking up or offline — please wait 15s and try again.');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    setAuth(null);
+    setMyRecord(null);
+    setSelectedStudent(null);
+    sessionStorage.removeItem('srm_auth');
+  };
 
   const fetchStudents = async (sortRank = false) => {
     try {
@@ -103,17 +157,246 @@ export default function App() {
       setLog(
         sortRank
           ? `C++ Merge Sort executed in O(n log n) — Ranked ${data.length} candidates by SGPA`
-          : `Synchronized ${data.length} verified university records`
+          : `Synchronized ${data.length} verified university records from MongoDB`
       );
     } catch {
-      setLog('Alert: Backend server (port 5000) is offline');
+      setLog('Alert: Backend server connection error');
+    }
+  };
+
+  const fetchMyResult = async (studentRoll) => {
+    try {
+      const res = await fetch(`${API_URL}/${studentRoll}`);
+      const data = await res.json();
+      if (!data.error) setMyRecord(data);
+    } catch {
+      console.error('Error loading student grade card');
     }
   };
 
   useEffect(() => {
-    fetchStudents();
-  }, []);
+    if (!auth) return;
+    if (auth.role === 'admin') {
+      fetchStudents();
+    } else if (auth.role === 'student') {
+      fetchMyResult(auth.rollNo);
+    }
+  }, [auth]);
 
+  // --- LOGIN SCREEN ---
+  if (!auth) {
+    return (
+      <div className="luxury-wrapper" style={{ maxWidth: '520px', margin: '60px auto' }}>
+        <div className="luxury-panel" style={{ padding: '32px' }}>
+          <div className="header-identity" style={{ marginBottom: '20px' }}>
+            <div className="gold-letter-badge">SR</div>
+            <div>
+              <h1 style={{ fontSize: '1.35rem' }}>Student Result Portal</h1>
+              <p className="sub-institution">MAKAUT B.TECH (CSE) • BBIT EXAMINATION CELL</p>
+            </div>
+          </div>
+
+          <div className="row-2" style={{ marginBottom: '20px' }}>
+            <button
+              type="button"
+              className={loginRole === 'student' ? 'btn-solid-gold' : 'btn-outline-gold'}
+              onClick={() => { setLoginRole('student'); setLoginError(''); }}
+            >
+              🎓 Student Login
+            </button>
+            <button
+              type="button"
+              className={loginRole === 'admin' ? 'btn-solid-gold' : 'btn-outline-gold'}
+              onClick={() => { setLoginRole('admin'); setLoginError(''); }}
+            >
+              🛡️ Admin Login
+            </button>
+          </div>
+
+          <form onSubmit={handleLogin}>
+            <div className="field-box">
+              <label>{loginRole === 'admin' ? 'ADMIN USER ID' : 'UNIVERSITY ROLL NUMBER (USER ID)'}</label>
+              <input
+                type="text"
+                placeholder={loginRole === 'admin' ? 'admin' : '27600125019'}
+                value={loginId}
+                onChange={(e) => setLoginId(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="field-box">
+              <label>PASSWORD</label>
+              <input
+                type="password"
+                placeholder="Enter password"
+                value={loginPass}
+                onChange={(e) => setLoginPass(e.target.value)}
+                required
+              />
+            </div>
+
+            {loginError && (
+              <div style={{ color: '#ff6b6b', fontSize: '0.85rem', marginBottom: '12px' }}>
+                ⚠️ {loginError}
+              </div>
+            )}
+
+            <button type="submit" className="btn-gold-submit" disabled={loginLoading}>
+              {loginLoading
+                ? 'Authenticating...'
+                : loginRole === 'admin'
+                ? 'Sign In as Examination Admin'
+                : 'View My Official Result'}
+            </button>
+          </form>
+
+          <p style={{ fontSize: '0.78rem', opacity: 0.75, marginTop: '14px', textAlign: 'center' }}>
+            {loginRole === 'admin'
+              ? 'Admin has full control to publish, rank, and manage all student records.'
+              : 'Students can log in using their University Roll No. & assigned Password (default: Registration No.).'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // --- STUDENT USER VIEW (READ-ONLY GRADE CARD) ---
+  if (auth.role === 'student') {
+    return (
+      <div className="luxury-wrapper">
+        <header className="framed-header no-print">
+          <div className="header-identity">
+            <div className="gold-letter-badge">SR</div>
+            <div>
+              <h1>Candidate Result Dashboard</h1>
+              <p className="sub-institution">WELCOME, {auth.name.toUpperCase()} • ROLL NO: {auth.rollNo}</p>
+            </div>
+          </div>
+          <div className="header-pills">
+            <span className="gold-pill">
+              <span className="green-dot"></span>
+              Student Portal (Read-Only)
+            </span>
+            <button onClick={handleLogout} className="btn-outline-gold">
+              Logout
+            </button>
+          </div>
+        </header>
+
+        {!myRecord ? (
+          <div className="luxury-panel" style={{ textAlign: 'center', padding: '40px' }}>
+            Loading your verified grade card...
+          </div>
+        ) : (
+          <div className="grade-modal official-wide" style={{ margin: '20px auto', position: 'static' }}>
+            <div className="gold-double-border">
+              <div className="modal-head">
+                <div className="modal-univ">{myRecord.universityName}</div>
+                <div className="modal-col">{myRecord.collegeName}</div>
+                <div className="modal-ribbon">
+                  PROVISIONAL GRADE CARD • B.TECH IN COMPUTER SCIENCE &amp; ENGINEERING
+                </div>
+              </div>
+
+              <div className="modal-bio">
+                <div className="bio-lines">
+                  <div><span>NAME OF CANDIDATE:</span> <strong>{myRecord.name.toUpperCase()}</strong></div>
+                  <div><span>UNIVERSITY ROLL NO.:</span> <strong className="mono">{myRecord.rollNo}</strong></div>
+                  <div><span>REGISTRATION NO.:</span> <strong className="mono">{myRecord.regNo || '—'}</strong></div>
+                  <div><span>YEAR &amp; SEMESTER:</span> <strong>{myRecord.year} — {myRecord.semester} ({myRecord.session})</strong></div>
+                  <div><span>FATHER&apos;S NAME:</span> <strong>{myRecord.fatherName || '—'}</strong></div>
+                  <div><span>MOTHER&apos;S NAME:</span> <strong>{myRecord.motherName || '—'}</strong></div>
+                </div>
+                {myRecord.photo && (
+                  <img src={myRecord.photo} alt="Candidate" className="modal-photo" />
+                )}
+              </div>
+
+              <table className="modal-table">
+                <thead>
+                  <tr>
+                    <th>PAPER CODE</th>
+                    <th>SUBJECT TITLE</th>
+                    <th>CA (30)</th>
+                    <th>ESE (70)</th>
+                    <th>TOTAL (100)</th>
+                    <th>GRADE</th>
+                    <th>POINTS</th>
+                    <th>CREDIT</th>
+                    <th>CR. PTS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(myRecord.subjects && myRecord.subjects.length === 5
+                    ? myRecord.subjects
+                    : MAKAUT_CURRICULUM['1st Year']['2nd Semester']
+                  ).map((sub, i) => (
+                    <tr key={sub.code + i}>
+                      <td className="mono">{sub.code}</td>
+                      <td>{sub.name}</td>
+                      <td className="mono">{myRecord.internalMarks ? myRecord.internalMarks[i] : '—'}</td>
+                      <td className="mono">{myRecord.endSemMarks ? myRecord.endSemMarks[i] : '—'}</td>
+                      <td className="mono"><strong>{myRecord.marks[i]}</strong></td>
+                      <td><strong>{myRecord.subGrades ? myRecord.subGrades[i] : '—'}</strong></td>
+                      <td className="mono">{myRecord.gradePoints ? myRecord.gradePoints[i] : '—'}</td>
+                      <td className="mono">{Number(sub.credits || 3).toFixed(1)}</td>
+                      <td className="mono">
+                        {myRecord.creditPoints ? Number(myRecord.creditPoints[i]).toFixed(1) : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div className="modal-stats">
+                <div>
+                  <span>TOTAL CREDITS</span>
+                  <strong className="mono">{Number(myRecord.totalCredits || 0).toFixed(1)}</strong>
+                </div>
+                <div>
+                  <span>CREDIT POINTS</span>
+                  <strong className="mono">{Number(myRecord.totalCreditPoints || 0).toFixed(1)}</strong>
+                </div>
+                <div>
+                  <span>SGPA (10-SCALE)</span>
+                  <strong className="mono gold-sgpa">{Number(myRecord.sgpa || 0).toFixed(2)}</strong>
+                </div>
+                <div>
+                  <span>RESULT STATUS</span>
+                  <strong className={myRecord.status && myRecord.status.startsWith('PASS') ? 'pass-c' : 'fail-c'}>
+                    {myRecord.status}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="sign-footer">
+                <div>
+                  <div className="sign-rule"></div>
+                  <span>Student Signature</span>
+                </div>
+                <div className="grade-legend">
+                  O: 90-100 (10) | E: 80-89 (9) | A: 70-79 (8) | B: 60-69 (7) | C: 50-59 (6) | D: 40-49 (5) | F: &lt;40 (2)
+                </div>
+                <div>
+                  <div className="sign-rule"></div>
+                  <span>Controller of Examinations</span>
+                </div>
+              </div>
+
+              <div className="modal-footer-btns no-print">
+                <button className="btn-solid-gold" onClick={() => window.print()}>
+                  🖨️ Print Official Grade Card
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // --- ADMIN FULL CONTROL VIEW ---
   const handleYearChange = (newYear) => {
     setSelectedYear(newYear);
     const firstSem = Object.keys(MAKAUT_CURRICULUM[newYear])[0];
@@ -161,6 +444,7 @@ export default function App() {
   const fillSampleCandidate = () => {
     setRollNo('27600125019');
     setRegNo('252760110110');
+    setStudentPassword('mithun123');
     setSession('2025-26');
     setName('Mithun Mukhiya');
     setFatherName('Ram Prasad Mukhiya');
@@ -182,6 +466,7 @@ export default function App() {
       body: JSON.stringify({
         rollNo: rollNo.trim(),
         regNo: regNo.trim(),
+        password: studentPassword.trim() || regNo.trim(),
         session: session.trim(),
         name: name.trim(),
         fatherName: fatherName.trim(),
@@ -201,9 +486,10 @@ export default function App() {
       alert(data.error);
       setLog(`C++ Validation Alert: ${data.error}`);
     } else {
-      setLog(`C++ Engine computed SGPA ${Number(data.student.sgpa).toFixed(2)} for ${data.student.name}`);
+      setLog(`Published SGPA ${Number(data.student.sgpa).toFixed(2)} for ${data.student.name} (Student Login ID: ${data.student.rollNo})`);
       setRollNo('');
       setRegNo('');
+      setStudentPassword('');
       setName('');
       setFatherName('');
       setMotherName('');
@@ -244,12 +530,11 @@ export default function App() {
 
   return (
     <div className="luxury-wrapper">
-      {/* Framed Top Header */}
       <header className="framed-header">
         <div className="header-identity">
           <div className="gold-letter-badge">SR</div>
           <div>
-            <h1>Student Result Management</h1>
+            <h1>Student Result Management (Admin)</h1>
             <p className="sub-institution">MAKAUT B.TECH (CSE) • BUDGE BUDGE INSTITUTE OF TECHNOLOGY</p>
           </div>
         </div>
@@ -257,34 +542,31 @@ export default function App() {
         <div className="header-pills">
           <span className="gold-pill">
             <span className="green-dot"></span>
-            C++ DSA Engine Live
+            Admin Full Control
           </span>
-          <span className="gold-pill">CA (30) + ESE (70) Scheme</span>
-          <span className="gold-pill">10-Point SGPA Grading</span>
-          <span className="gold-pill">Merge Sort O(n log n)</span>
+          <span className="gold-pill">C++ DSA Engine</span>
+          <button onClick={handleLogout} className="btn-outline-gold">
+            Logout
+          </button>
         </div>
       </header>
 
-      {/* 4 Gold-Top-Border KPI Cards */}
       <section className="kpi-row">
         <div className="gold-top-card">
           <span className="kpi-head">TOTAL REGISTERED CANDIDATES</span>
           <div className="kpi-num">{totalCount}</div>
           <span className="kpi-caption">Verified Examination Entries</span>
         </div>
-
         <div className="gold-top-card">
           <span className="kpi-head">OVERALL PASS RATE</span>
           <div className="kpi-num">{passRate}%</div>
           <span className="kpi-caption">{passCount} Clear Pass / {totalCount - passCount} XP Backlog</span>
         </div>
-
         <div className="gold-top-card">
           <span className="kpi-head">MERIT RANK #1 SGPA</span>
           <div className="kpi-num">{topSgpa}</div>
           <span className="kpi-caption">10-Point University Scale</span>
         </div>
-
         <div className="gold-top-card">
           <span className="kpi-head">COHORT MEAN SGPA</span>
           <div className="kpi-num">{avgSgpa}</div>
@@ -292,20 +574,17 @@ export default function App() {
         </div>
       </section>
 
-      {/* Live Engine Telemetry Bar */}
       <div className="telemetry-bar">
         <span className="tel-msg">⚡ {log}</span>
-        <span className="tel-tag">MAKAUT Credit &amp; SGPA Engine • Active</span>
+        <span className="tel-tag">Admin Session Active</span>
       </div>
 
-      {/* Main Split Workspace */}
       <div className="main-grid">
-        {/* Left Registration Panel */}
         <aside className="luxury-panel">
           <div className="panel-title-row">
             <div>
               <h2>Examination Marks Entry</h2>
-              <p>Select Year, Semester &amp; enter CA (30) + ESE (70)</p>
+              <p>Create Student Login &amp; enter CA (30) + ESE (70)</p>
             </div>
             <button type="button" className="btn-demo" onClick={fillSampleCandidate}>
               Auto-Fill Demo
@@ -328,7 +607,7 @@ export default function App() {
 
             <div className="row-2">
               <div className="field-box">
-                <label>UNIVERSITY ROLL NO.</label>
+                <label>UNIVERSITY ROLL NO. (STUDENT ID)</label>
                 <input
                   type="text"
                   placeholder="27600125019"
@@ -351,13 +630,12 @@ export default function App() {
 
             <div className="row-2">
               <div className="field-box">
-                <label>CANDIDATE FULL NAME</label>
+                <label>STUDENT LOGIN PASSWORD</label>
                 <input
                   type="text"
-                  placeholder="Mithun Mukhiya"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
+                  placeholder="Default: Reg No. if left blank"
+                  value={studentPassword}
+                  onChange={(e) => setStudentPassword(e.target.value)}
                 />
               </div>
               <div className="field-box">
@@ -370,6 +648,17 @@ export default function App() {
                   required
                 />
               </div>
+            </div>
+
+            <div className="field-box">
+              <label>CANDIDATE FULL NAME</label>
+              <input
+                type="text"
+                placeholder="Mithun Mukhiya"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
             </div>
 
             <div className="row-2">
@@ -395,7 +684,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* B.Tech Year & Semester Dropdowns */}
             <div className="row-2">
               <div className="field-box">
                 <label>B.TECH ACADEMIC YEAR</label>
@@ -443,9 +731,7 @@ export default function App() {
               />
             </div>
 
-            <div className="section-sep">
-              SUBJECTS • CA (MAX 30) + ESE (MAX 70)
-            </div>
+            <div className="section-sep">SUBJECTS • CA (MAX 30) + ESE (MAX 70)</div>
             <div className="marks-container">
               {chosenSubjects.map((sub, i) => (
                 <div className="mark-line-college" key={i}>
@@ -468,7 +754,6 @@ export default function App() {
                       min="0"
                       max="30"
                       placeholder="CA (30)"
-                      title="Internal / Continuous Assessment (0-30)"
                       value={caMarks[i]}
                       onChange={(e) => handleCaChange(i, e.target.value)}
                       required
@@ -478,7 +763,6 @@ export default function App() {
                       min="0"
                       max="70"
                       placeholder="ESE (70)"
-                      title="End-Semester University Exam (0-70)"
                       value={eseMarks[i]}
                       onChange={(e) => handleEseChange(i, e.target.value)}
                       required
@@ -494,7 +778,6 @@ export default function App() {
           </form>
         </aside>
 
-        {/* Right Merit & Records Table Panel */}
         <main className="luxury-panel">
           <div className="toolbar-row">
             <div className="search-box">
@@ -592,7 +875,6 @@ export default function App() {
         </main>
       </div>
 
-      {/* Authentic MAKAUT / College Provisional Grade Card Modal */}
       {selectedStudent && (
         <div className="modal-overlay" onClick={() => setSelectedStudent(null)}>
           <div className="grade-modal official-wide" onClick={(e) => e.stopPropagation()}>

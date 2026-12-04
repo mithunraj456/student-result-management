@@ -15,10 +15,15 @@ mongoose
   .then(() => console.log('MongoDB Atlas Connected Successfully'))
   .catch((err) => console.error('MongoDB Connection Error:', err.message));
 
-// Student Schema
+// Admin Credentials (Can also be set in Render Environment Variables)
+const ADMIN_ID = process.env.ADMIN_ID || 'admin';
+const ADMIN_PASS = process.env.ADMIN_PASS || 'admin123';
+
+// Student Schema (with password for Student Login)
 const studentSchema = new mongoose.Schema({
   rollNo: { type: String, required: true, unique: true },
   regNo: { type: String, required: true },
+  password: { type: String, required: true },
   session: { type: String, required: true },
   name: { type: String, required: true },
   fatherName: { type: String, required: true },
@@ -70,11 +75,42 @@ function executeCpp(args, stdinData = '') {
   });
 }
 
-// 1. Add Student -> C++ calculates SGPA & saves permanently to MongoDB Atlas
+// 0. Unified Login Route (Admin & Student User)
+app.post('/api/login', async (req, res) => {
+  try {
+    const { role, userId, password } = req.body;
+
+    if (role === 'admin') {
+      if (userId === ADMIN_ID && password === ADMIN_PASS) {
+        return res.json({ role: 'admin', name: 'Controller of Examinations (Admin)' });
+      }
+      return res.status(401).json({ error: 'Invalid Admin ID or Password' });
+    }
+
+    // Student User Login (User ID = Roll No)
+    const student = await Student.findOne({ rollNo: userId.trim() });
+    if (!student) {
+      return res.status(404).json({ error: 'Student Roll Number not found' });
+    }
+    if (student.password !== password) {
+      return res.status(401).json({ error: 'Incorrect Password' });
+    }
+
+    res.json({
+      role: 'student',
+      rollNo: student.rollNo,
+      name: student.name
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 1. Add Student (Admin Only) -> C++ calculates SGPA & saves to MongoDB Atlas
 app.post('/api/students', async (req, res) => {
   try {
     const {
-      rollNo, regNo, session, name, fatherName, motherName,
+      rollNo, regNo, password, session, name, fatherName, motherName,
       collegeName, universityName, year, semester, subjects, photo,
       internalMarks, endSemMarks
     } = req.body;
@@ -94,9 +130,12 @@ app.post('/api/students', async (req, res) => {
       credits.join(',')
     ]);
 
+    const studentPassword = (password && password.trim()) ? password.trim() : regNo.trim();
+
     const newStudent = await Student.create({
       rollNo: computed.rollNo,
       regNo,
+      password: studentPassword,
       session,
       name: computed.name,
       fatherName,
@@ -122,6 +161,7 @@ app.post('/api/students', async (req, res) => {
       student: {
         ...computed,
         regNo: newStudent.regNo,
+        password: newStudent.password,
         session: newStudent.session,
         fatherName: newStudent.fatherName,
         motherName: newStudent.motherName,
@@ -180,11 +220,11 @@ app.get('/api/students', async (req, res) => {
   }
 });
 
-// 3. Search by Roll No (via C++ Search)
+// 3. Search / Fetch Single Student by Roll No (Used for Student User Dashboard too)
 app.get('/api/students/:rollNo', async (req, res) => {
   try {
     const rows = await Student.find({});
-    if (rows.length === 0) return res.json({ error: 'Student not found' });
+    if (rows.length === 0) return res.status(404).json({ error: 'Student not found' });
 
     const profileMap = new Map(rows.map((r) => [r.rollNo, r]));
     const serialized = rows
@@ -197,7 +237,7 @@ app.get('/api/students/:rollNo', async (req, res) => {
       .join('\n');
 
     const result = await executeCpp(['search', req.params.rollNo], serialized);
-    if (result.error) return res.json(result);
+    if (result.error) return res.status(404).json(result);
 
     const prof = profileMap.get(result.rollNo) || {};
     res.json({
@@ -218,7 +258,7 @@ app.get('/api/students/:rollNo', async (req, res) => {
   }
 });
 
-// 4. Delete Student
+// 4. Delete Student (Admin Only)
 app.delete('/api/students/:rollNo', async (req, res) => {
   try {
     await Student.deleteOne({ rollNo: req.params.rollNo });
