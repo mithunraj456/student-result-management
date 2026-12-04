@@ -83,6 +83,7 @@ export default function App() {
     return saved ? JSON.parse(saved) : null;
   });
   const [loginRole, setLoginRole] = useState('student');
+  const [showPass, setShowPass] = useState(false);
   const [loginId, setLoginId] = useState('');
   const [loginPass, setLoginPass] = useState('');
   const [loginError, setLoginError] = useState('');
@@ -184,19 +185,24 @@ export default function App() {
   }, [auth]);
 
   // --- LOGIN SCREEN ---
+ // --- LOGIN SCREEN ---
   if (!auth) {
     return (
-      <div className="luxury-wrapper" style={{ maxWidth: '520px', margin: '60px auto' }}>
+      <div className="luxury-wrapper" style={{ maxWidth: '500px', margin: '60px auto' }}>
         <div className="luxury-panel" style={{ padding: '32px' }}>
-          <div className="header-identity" style={{ marginBottom: '20px' }}>
+          <div className="header-identity" style={{ marginBottom: '22px' }}>
             <div className="gold-letter-badge">SR</div>
             <div>
-              <h1 style={{ fontSize: '1.35rem' }}>Student Result Portal</h1>
-              <p className="sub-institution">MAKAUT B.TECH (CSE) • BBIT EXAMINATION CELL</p>
+              <h1 style={{ fontSize: '1.45rem', color: '#f8fafc', margin: 0 }}>
+                Student Result Portal
+              </h1>
+              <p className="sub-institution" style={{ marginTop: '4px' }}>
+                MAKAUT B.TECH (CSE) • BBIT EXAMINATION CELL
+              </p>
             </div>
           </div>
 
-          <div className="row-2" style={{ marginBottom: '20px' }}>
+          <div className="row-2" style={{ marginBottom: '22px' }}>
             <button
               type="button"
               className={loginRole === 'student' ? 'btn-solid-gold' : 'btn-outline-gold'}
@@ -227,13 +233,23 @@ export default function App() {
 
             <div className="field-box">
               <label>PASSWORD</label>
-              <input
-                type="password"
-                placeholder="Enter password"
-                value={loginPass}
-                onChange={(e) => setLoginPass(e.target.value)}
-                required
-              />
+              <div className="password-input-wrap">
+                <input
+                  type={showPass ? 'text' : 'password'}
+                  placeholder="Enter password"
+                  value={loginPass}
+                  onChange={(e) => setLoginPass(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className="toggle-pass-btn"
+                  onClick={() => setShowPass(!showPass)}
+                  title={showPass ? 'Hide Password' : 'Show Password'}
+                >
+                  {showPass ? '🙈' : '👁️'}
+                </button>
+              </div>
             </div>
 
             {loginError && (
@@ -251,7 +267,7 @@ export default function App() {
             </button>
           </form>
 
-          <p style={{ fontSize: '0.78rem', opacity: 0.75, marginTop: '14px', textAlign: 'center' }}>
+          <p style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '14px', textAlign: 'center' }}>
             {loginRole === 'admin'
               ? 'Admin has full control to publish, rank, and manage all student records.'
               : 'Students can log in using their University Roll No. & assigned Password (default: Registration No.).'}
