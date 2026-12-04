@@ -173,10 +173,10 @@ function PublicVerificationScreen({ rollNo }) {
                 <div><strong>Candidate Name:</strong> {data.name}</div>
                 <div><strong>University Roll No.:</strong> <span className="mono">{data.rollNo}</span></div>
                 <div><strong>Registration No.:</strong> <span className="mono">{data.regNo}</span></div>
-                <div><strong>Program &amp; Sem:</strong> B.Tech CSE • {data.year} ({data.semester})</div>
-                <div><strong>Academic Session:</strong> {data.session}</div>
-                <div><strong>SGPA (10-Scale):</strong> <strong style={{ color: '#eab308' }}>{Number(data.sgpa).toFixed(2)}</strong></div>
-                <div><strong>Result Status:</strong> <strong>{data.status}</strong></div>
+                <div><strong>Latest Semester:</strong> {data.year} ({data.semester}) • {data.session}</div>
+                <div><strong>Latest SGPA:</strong> <strong style={{ color: '#eab308' }}>{Number(data.sgpa).toFixed(2)}</strong></div>
+                <div><strong>Cumulative CGPA ({data.semestersCount || 1} Sem):</strong> <strong style={{ color: '#22c55e' }}>{Number(data.cgpa || data.sgpa).toFixed(2)}</strong></div>
+                <div><strong>Pending XP Backlogs:</strong> <strong>{data.backlogsCount || 0}</strong></div>
               </div>
               {data.photo && (
                 <img src={data.photo} alt={data.name} style={{ width: '90px', height: '105px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #eab308' }} />
@@ -199,7 +199,7 @@ function PublicVerificationScreen({ rollNo }) {
   );
 }
 
-function GradeCardView({ student, onClose, showClose }) {
+function GradeCardView({ student, onClose, showClose, onSwitchSemester }) {
   const subs = student.subjects || [];
   const theoryRows = [];
   const labRows = [];
@@ -228,6 +228,8 @@ function GradeCardView({ student, onClose, showClose }) {
   const maxTotal = subs.length * 100;
   const verifyLink = `${window.location.origin}/?verify=${encodeURIComponent(student.rollNo)}`;
   const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(verifyLink)}`;
+  const history = student.semesterHistory || [];
+  const backlogs = student.backlogs || [];
 
   return (
     <div className="gold-double-border">
@@ -238,6 +240,24 @@ function GradeCardView({ student, onClose, showClose }) {
           PROVISIONAL GRADE CARD • B.TECH IN COMPUTER SCIENCE &amp; ENGINEERING
         </div>
       </div>
+
+      {/* Multi-Semester Switcher Bar (Appears when student has multiple semesters) */}
+      {history.length > 1 && onSwitchSemester && (
+        <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px', alignItems: 'center' }}>
+          <span style={{ fontSize: '0.78rem', fontWeight: 700, opacity: 0.8 }}>SELECT SEMESTER:</span>
+          {history.map((h) => (
+            <button
+              key={h.semester}
+              type="button"
+              className={h.semester === student.semester ? 'btn-solid-gold' : 'btn-outline-gold'}
+              style={{ padding: '4px 10px', fontSize: '0.76rem' }}
+              onClick={() => onSwitchSemester(student.rollNo, h.semester)}
+            >
+              {h.semester} (SGPA: {Number(h.sgpa).toFixed(2)})
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="modal-bio">
         <div className="bio-lines">
@@ -339,7 +359,8 @@ function GradeCardView({ student, onClose, showClose }) {
         </>
       )}
 
-      <div className="modal-stats">
+      {/* Summary Stats Including Multi-Semester CGPA */}
+      <div className="modal-stats" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
         <div>
           <span>GRAND TOTAL</span>
           <strong className="mono">{student.total} / {maxTotal} ({Number(student.percentage || 0).toFixed(2)}%)</strong>
@@ -349,8 +370,12 @@ function GradeCardView({ student, onClose, showClose }) {
           <strong className="mono">{Number(student.totalCredits || 0).toFixed(1)}</strong>
         </div>
         <div>
-          <span>SGPA (10-SCALE)</span>
+          <span>SEMESTER SGPA</span>
           <strong className="mono gold-sgpa">{Number(student.sgpa || 0).toFixed(2)}</strong>
+        </div>
+        <div>
+          <span>CUMULATIVE CGPA ({student.semestersCount || 1} SEM)</span>
+          <strong className="mono" style={{ color: '#22c55e' }}>{Number(student.cgpa || student.sgpa || 0).toFixed(2)}</strong>
         </div>
         <div>
           <span>RESULT STATUS</span>
@@ -359,6 +384,18 @@ function GradeCardView({ student, onClose, showClose }) {
           </strong>
         </div>
       </div>
+
+      {/* XP Backlog Tracker Banner */}
+      {backlogs.length > 0 && (
+        <div style={{ marginTop: '10px', padding: '8px 12px', borderRadius: '8px', border: '1px solid #ef4444', background: 'rgba(239,68,68,0.1)', fontSize: '0.8rem' }}>
+          <strong style={{ color: '#ef4444' }}>⚠️ PENDING XP BACKLOG PAPERS ({backlogs.length}): </strong>
+          {backlogs.map((b, i) => (
+            <span key={i}>
+              {b.code} ({b.name} - {b.semester}: {b.marks}/100){i < backlogs.length - 1 ? ', ' : ''}
+            </span>
+          ))}
+        </div>
+      )}
 
       <div className="sign-footer">
         <div>
@@ -421,7 +458,7 @@ export default function App() {
   const [myRecord, setMyRecord] = useState(null);
 
   const [students, setStudents] = useState([]);
-  const [editingRollNo, setEditingRollNo] = useState(null);
+  const [editingKey, setEditingKey] = useState(null); // { rollNo, semester }
   const [rollNo, setRollNo] = useState('');
   const [regNo, setRegNo] = useState('');
   const [studentPassword, setStudentPassword] = useState('');
@@ -446,7 +483,13 @@ export default function App() {
   const [photo, setPhoto] = useState('');
   const [searchRoll, setSearchRoll] = useState('');
   const [selectedStudent, setSelectedStudent] = useState(null);
-  const [log, setLog] = useState('C++17 Examination Engine • Bulk CSV, QR & Edit Mode Active');
+  const [log, setLog] = useState('C++17 Examination Engine • Multi-Semester CGPA & JWT Security Active');
+
+  // Helper for Authenticated Admin Headers
+  const getAuthHeaders = () => ({
+    'Content-Type': 'application/json',
+    Authorization: auth?.token ? `Bearer ${auth.token}` : ''
+  });
 
   useEffect(() => {
     document.body.setAttribute('data-theme', theme);
@@ -472,7 +515,7 @@ export default function App() {
     try {
       const res = await fetch(ADMIN_THEME_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({ theme: nextTheme })
       });
       const data = await res.json();
@@ -525,7 +568,7 @@ export default function App() {
     try {
       const res = await fetch(CHANGE_PASS_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           currentPassword: currentAdminPass,
           newAdminId: newAdminId.trim(),
@@ -536,6 +579,11 @@ export default function App() {
       if (!res.ok || data.error) {
         setPassChangeMsg(`❌ ${data.error}`);
       } else {
+        if (data.token) {
+          const updatedAuth = { ...auth, adminId: data.adminId, token: data.token };
+          setAuth(updatedAuth);
+          sessionStorage.setItem('srm_auth', JSON.stringify(updatedAuth));
+        }
         setPassChangeMsg(`✅ ${data.message}`);
         setCurrentAdminPass('');
         setNewAdminId('');
@@ -557,7 +605,7 @@ export default function App() {
       setStudents(Array.isArray(data) ? data : []);
       setLog(
         sortRank
-          ? `C++ Merge Sort executed in O(n log n) — Ranked ${data.length} candidates by SGPA`
+          ? `C++ Merge Sort executed in O(n log n) — Ranked ${data.length} semester records`
           : `Synchronized ${data.length} verified university records from MongoDB`
       );
     } catch {
@@ -565,13 +613,26 @@ export default function App() {
     }
   };
 
-  const fetchMyResult = async (studentRoll) => {
+  const fetchMyResult = async (studentRoll, semName = '') => {
     try {
-      const res = await fetch(`${API_URL}/${studentRoll}`);
+      const url = semName
+        ? `${API_URL}/${studentRoll}?semester=${encodeURIComponent(semName)}`
+        : `${API_URL}/${studentRoll}`;
+      const res = await fetch(url);
       const data = await res.json();
       if (!data.error) setMyRecord(data);
     } catch {
       console.error('Error loading student grade card');
+    }
+  };
+
+  const switchModalSemester = async (studentRoll, semName) => {
+    try {
+      const res = await fetch(`${API_URL}/${studentRoll}?semester=${encodeURIComponent(semName)}`);
+      const data = await res.json();
+      if (!data.error) setSelectedStudent(data);
+    } catch {
+      console.error('Error switching semester');
     }
   };
 
@@ -666,8 +727,8 @@ export default function App() {
 
           <p style={{ fontSize: '0.78rem', opacity: 0.75, marginTop: '14px', textAlign: 'center' }}>
             {loginRole === 'admin'
-              ? 'Admin has full control to publish, rank, edit, and manage all student records.'
-              : 'Students can log in using their University Roll No. & assigned Password (default: Registration No.).'}
+              ? 'Secured with JWT Token & Scrypt Password Encryption.'
+              : 'Students can log in using their University Roll No. & Password (default: Registration No.).'}
           </p>
         </div>
       </div>
@@ -702,7 +763,11 @@ export default function App() {
           </div>
         ) : (
           <div className="grade-modal official-wide" style={{ margin: '20px auto', position: 'static' }}>
-            <GradeCardView student={myRecord} showClose={false} />
+            <GradeCardView
+              student={myRecord}
+              showClose={false}
+              onSwitchSemester={(rNo, sem) => fetchMyResult(rNo, sem)}
+            />
           </div>
         )}
       </div>
@@ -720,7 +785,7 @@ export default function App() {
   };
 
   const resetForm = () => {
-    setEditingRollNo(null);
+    setEditingKey(null);
     setRollNo('');
     setRegNo('');
     setStudentPassword('');
@@ -732,7 +797,7 @@ export default function App() {
   };
 
   const handleEditClick = (st) => {
-    setEditingRollNo(st.rollNo);
+    setEditingKey({ rollNo: st.rollNo, semester: st.semester });
     setRollNo(st.rollNo);
     setRegNo(st.regNo || '');
     setStudentPassword('');
@@ -781,7 +846,7 @@ export default function App() {
       setLabEseMarks(lbEse);
     }
 
-    setLog(`✏️ Editing record for ${st.name} (${st.rollNo}) — Modify marks/password & click Update`);
+    setLog(`✏️ Editing ${st.name} (${st.rollNo} • ${st.semester})`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -822,7 +887,7 @@ export default function App() {
   };
 
   const fillSampleCandidate = () => {
-    setEditingRollNo(null);
+    setEditingKey(null);
     setRollNo('27600125019');
     setRegNo('252760110110');
     setStudentPassword('mithun123');
@@ -853,13 +918,13 @@ export default function App() {
     const combinedInternal = [...caMarks.map(Number), ...pcaMarks.map(Number)];
     const combinedEse = [...theoryEseMarks.map(Number), ...labEseMarks.map(Number)];
 
-    const isEditing = Boolean(editingRollNo);
-    const endpoint = isEditing ? `${API_URL}/${editingRollNo}` : API_URL;
+    const isEditing = Boolean(editingKey);
+    const endpoint = isEditing ? `${API_URL}/${editingKey.rollNo}` : API_URL;
     const method = isEditing ? 'PUT' : 'POST';
 
     const res = await fetch(endpoint, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({
         rollNo: rollNo.trim(),
         regNo: regNo.trim(),
@@ -871,7 +936,7 @@ export default function App() {
         collegeName: collegeName.trim(),
         universityName: universityName.trim(),
         year: selectedYear,
-        semester: selectedSem,
+        semester: isEditing ? editingKey.semester : selectedSem,
         subjects: combinedSubjects,
         photo,
         internalMarks: combinedInternal,
@@ -881,12 +946,12 @@ export default function App() {
     const data = await res.json();
     if (data.error) {
       alert(data.error);
-      setLog(`C++ Validation Alert: ${data.error}`);
+      setLog(`⚠️ ${data.error}`);
     } else {
       setLog(
         isEditing
-          ? `✅ Updated & recalculated SGPA ${Number(data.student.sgpa).toFixed(2)} for ${data.student.name}`
-          : `Published SGPA ${Number(data.student.sgpa).toFixed(2)} for ${data.student.name}`
+          ? `✅ ${data.message}`
+          : `✅ ${data.message}`
       );
       resetForm();
       fetchStudents();
@@ -902,24 +967,26 @@ export default function App() {
       setLog(`C++ Linear Search: Roll No ${searchRoll} not found`);
     } else {
       setStudents([data]);
-      setLog(`C++ Linear Search located ${data.name} (${data.rollNo})`);
+      setLog(`C++ Linear Search located ${data.name} (${data.rollNo}) • CGPA: ${data.cgpa}`);
     }
   };
 
-  const handleDelete = async (roll) => {
-    if (!window.confirm(`Permanently remove record for Roll No ${roll}?`)) return;
-    await fetch(`${API_URL}/${roll}`, { method: 'DELETE' });
-    setLog(`Removed record for Roll No ${roll}`);
+  const handleDelete = async (roll, sem) => {
+    if (!window.confirm(`Permanently remove ${sem} record for Roll No ${roll}?`)) return;
+    await fetch(`${API_URL}/${roll}?semester=${encodeURIComponent(sem)}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    setLog(`Removed ${sem} record for Roll No ${roll}`);
     fetchStudents();
   };
 
-  // CSV Export
   const handleExportCSV = () => {
     if (students.length === 0) return alert('No student records to export');
     const headers = [
       'Rank', 'Roll No', 'Registration No', 'Student Name', 'Father Name',
       'Mother Name', 'Year', 'Semester', 'Session', 'Total Marks',
-      'Percentage', 'SGPA', 'Status'
+      'Percentage', 'SGPA', 'CGPA', 'Backlogs', 'Status'
     ];
     const rows = students.map((s, idx) => [
       idx + 1,
@@ -934,6 +1001,8 @@ export default function App() {
       s.total,
       Number(s.percentage || 0).toFixed(2),
       Number(s.sgpa || 0).toFixed(2),
+      Number(s.cgpa || s.sgpa || 0).toFixed(2),
+      (s.backlogs || []).length,
       `"${s.status}"`
     ]);
     const csvContent =
@@ -948,7 +1017,6 @@ export default function App() {
     setLog(`📥 Exported ${students.length} student records to CSV`);
   };
 
-  // Download Sample CSV Template
   const handleDownloadTemplate = () => {
     const allSubs = [
       ...theorySubjects.map((s) => ({ ...s, type: 'theory' })),
@@ -976,7 +1044,6 @@ export default function App() {
     document.body.removeChild(link);
   };
 
-  // Bulk Upload CSV
   const handleBulkCSVUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -1029,7 +1096,7 @@ export default function App() {
         setLog(`⏳ Processing ${records.length} students via C++17 Engine...`);
         const res = await fetch(BULK_URL, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders(),
           body: JSON.stringify({ records })
         });
         const data = await res.json();
@@ -1070,7 +1137,7 @@ export default function App() {
         <div className="header-pills">
           <span className="gold-pill">
             <span className="green-dot"></span>
-            Admin Full Control
+            JWT Secured Admin
           </span>
           <button onClick={handleThemeToggle} className="btn-outline-gold">
             {theme === 'dark' ? '☀️ White-Gold Theme' : '🌙 Dark-Gold Theme'}
@@ -1089,9 +1156,9 @@ export default function App() {
 
       <section className="kpi-row">
         <div className="gold-top-card">
-          <span className="kpi-head">TOTAL REGISTERED CANDIDATES</span>
+          <span className="kpi-head">TOTAL SEMESTER ENTRIES</span>
           <div className="kpi-num">{totalCount}</div>
-          <span className="kpi-caption">Verified Examination Entries</span>
+          <span className="kpi-caption">Multi-Semester Verified Records</span>
         </div>
         <div className="gold-top-card">
           <span className="kpi-head">OVERALL PASS RATE</span>
@@ -1112,17 +1179,17 @@ export default function App() {
 
       <div className="telemetry-bar">
         <span className="tel-msg">⚡ {log}</span>
-        <span className="tel-tag">Admin Session Active</span>
+        <span className="tel-tag">JWT + Scrypt Protected</span>
       </div>
 
       <div className="main-grid">
         <aside className="luxury-panel">
           <div className="panel-title-row">
             <div>
-              <h2>{editingRollNo ? `✏️ Edit Record (${editingRollNo})` : 'Examination Marks Entry'}</h2>
-              <p>Theory (CA + Theory) &amp; Lab (PCA + Practical)</p>
+              <h2>{editingKey ? `✏️ Edit (${editingKey.rollNo} • ${editingKey.semester})` : 'Examination Marks Entry'}</h2>
+              <p>Add any semester for same Roll No. to compute CGPA</p>
             </div>
-            {editingRollNo ? (
+            {editingKey ? (
               <button type="button" className="btn-demo" onClick={resetForm}>
                 Cancel Edit
               </button>
@@ -1155,7 +1222,7 @@ export default function App() {
                   placeholder="27600125019"
                   value={rollNo}
                   onChange={(e) => setRollNo(e.target.value)}
-                  disabled={Boolean(editingRollNo)}
+                  disabled={Boolean(editingKey)}
                   required
                 />
               </div>
@@ -1173,10 +1240,10 @@ export default function App() {
 
             <div className="row-2">
               <div className="field-box">
-                <label>{editingRollNo ? 'RESET STUDENT PASSWORD (OPTIONAL)' : 'STUDENT LOGIN PASSWORD'}</label>
+                <label>{editingKey ? 'RESET PASSWORD (OPTIONAL)' : 'STUDENT LOGIN PASSWORD'}</label>
                 <input
                   type="text"
-                  placeholder={editingRollNo ? 'Leave blank to keep old password' : 'Default: Reg No. if left blank'}
+                  placeholder={editingKey ? 'Leave blank to keep old' : 'Default: Reg No. / Prev Sem'}
                   value={studentPassword}
                   onChange={(e) => setStudentPassword(e.target.value)}
                 />
@@ -1234,6 +1301,7 @@ export default function App() {
                   value={selectedYear}
                   onChange={(e) => handleYearChange(e.target.value)}
                   className="luxury-select"
+                  disabled={Boolean(editingKey)}
                 >
                   {Object.keys(MAKAUT_CURRICULUM).map((yr) => (
                     <option key={yr} value={yr}>{yr}</option>
@@ -1246,6 +1314,7 @@ export default function App() {
                   value={selectedSem}
                   onChange={(e) => handleSemChange(e.target.value)}
                   className="luxury-select"
+                  disabled={Boolean(editingKey)}
                 >
                   {Object.keys(MAKAUT_CURRICULUM[selectedYear]).map((sem) => (
                     <option key={sem} value={sem}>{sem}</option>
@@ -1375,9 +1444,9 @@ export default function App() {
             </div>
 
             <button type="submit" className="btn-gold-submit" style={{ marginTop: '14px' }}>
-              {editingRollNo
+              {editingKey
                 ? '💾 Recalculate via C++ & Update Record'
-                : 'Compute SGPA via C++ & Publish Result'}
+                : 'Compute SGPA & CGPA via C++ & Publish'}
             </button>
           </form>
         </aside>
@@ -1419,7 +1488,7 @@ export default function App() {
                   <th>CANDIDATE &amp; REG NO</th>
                   <th>BATCH &amp; INSTITUTION</th>
                   <th>TOTAL / %</th>
-                  <th>SGPA</th>
+                  <th>SGPA / CGPA</th>
                   <th>STATUS</th>
                   <th style={{ textAlign: 'right' }}>ACTIONS</th>
                 </tr>
@@ -1434,8 +1503,9 @@ export default function App() {
                 ) : (
                   students.map((s, idx) => {
                     const maxT = (s.subjects ? s.subjects.length : 5) * 100;
+                    const xpCount = (s.backlogs || []).length;
                     return (
-                      <tr key={s.rollNo}>
+                      <tr key={`${s.rollNo}-${s.semester}-${idx}`}>
                         <td>
                           <span className={`rank-tag ${idx === 0 ? 'first' : ''}`}>#{idx + 1}</span>
                         </td>
@@ -1467,12 +1537,20 @@ export default function App() {
                           <div className="mono-pct">{Number(s.percentage).toFixed(2)}%</div>
                         </td>
                         <td>
-                          <span className="sgpa-pill">{Number(s.sgpa || 0).toFixed(2)}</span>
+                          <span className="sgpa-pill">SGPA: {Number(s.sgpa || 0).toFixed(2)}</span>
+                          <div style={{ fontSize: '0.74rem', marginTop: '4px', color: '#22c55e', fontWeight: 700 }}>
+                            CGPA: {Number(s.cgpa || s.sgpa || 0).toFixed(2)} ({s.semestersCount || 1} Sem)
+                          </div>
                         </td>
                         <td>
                           <span className={`status-tag ${s.status && s.status.startsWith('PASS') ? 'pass' : 'fail'}`}>
                             {s.status}
                           </span>
+                          {xpCount > 0 && (
+                            <div style={{ fontSize: '0.72rem', color: '#ef4444', marginTop: '3px', fontWeight: 600 }}>
+                              {xpCount} XP Pending
+                            </div>
+                          )}
                         </td>
                         <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                           <button className="btn-card-view" onClick={() => setSelectedStudent(s)}>
@@ -1485,7 +1563,7 @@ export default function App() {
                           >
                             Edit
                           </button>
-                          <button className="btn-del-row" onClick={() => handleDelete(s.rollNo)}>
+                          <button className="btn-del-row" onClick={() => handleDelete(s.rollNo, s.semester)}>
                             Delete
                           </button>
                         </td>
@@ -1509,7 +1587,7 @@ export default function App() {
           >
             <h2 style={{ marginBottom: '6px' }}>🔑 Update Admin Credentials</h2>
             <p style={{ fontSize: '0.82rem', opacity: 0.75, marginBottom: '18px' }}>
-              Changes save permanently in MongoDB Atlas.
+              Encrypted with Scrypt &amp; saved in MongoDB Atlas.
             </p>
             <form onSubmit={handleAdminPasswordChange}>
               <div className="field-box">
@@ -1571,6 +1649,7 @@ export default function App() {
               student={selectedStudent}
               showClose={true}
               onClose={() => setSelectedStudent(null)}
+              onSwitchSemester={switchModalSemester}
             />
           </div>
         </div>
