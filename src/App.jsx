@@ -1813,10 +1813,6 @@ export default function App() {
         </div>
       </section>
 
-      <div className="telemetry-bar">
-        <span className="tel-msg">⚡ {log}</span>
-        <span className="tel-tag">14/14 Enterprise Features Live</span>
-      </div>
 
       <div className="main-grid">
         <aside className="luxury-panel">
