@@ -97,10 +97,10 @@ const adminConfigSchema = new mongoose.Schema({
   key: { type: String, default: 'main_admin', unique: true },
   adminId: { type: String, required: true },
   password: { type: String, required: true },
-  theme: { type: String, default: 'dark' },
+  theme: { type: String, default: 'light' },
   notice: {
     type: String,
-    default: '📢 MAKAUT B.Tech Semester Results Published! Students can verify QR Grade Cards or submit Re-evaluation requests online.'
+    default: '📢 MAKAUT B.Tech Semester Results Published! Download Consolidated Transcript, Admit Card & QR Grade Card online.'
   }
 });
 const AdminConfig = mongoose.model('AdminConfig', adminConfigSchema);
@@ -126,12 +126,12 @@ const studentSchema = new mongoose.Schema({
   percentage: Number,
   sgpa: Number,
   grade: String,
-  status: String
+  status: String,
+  graceApplied: { type: Boolean, default: false }
 });
 studentSchema.index({ rollNo: 1, semester: 1 }, { unique: true });
 const Student = mongoose.model('Student', studentSchema);
 
-// Re-evaluation / Scrutiny Request Schema
 const scrutinySchema = new mongoose.Schema({
   rollNo: { type: String, required: true },
   studentName: { type: String, required: true },
@@ -145,6 +145,24 @@ const scrutinySchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now }
 });
 const ScrutinyRequest = mongoose.model('ScrutinyRequest', scrutinySchema);
+
+// Security Audit Log Schema (Tamper-Proof Examination Trail)
+const auditLogSchema = new mongoose.Schema({
+  actor: { type: String, required: true },
+  action: { type: String, required: true },
+  target: { type: String, required: true },
+  details: { type: String, default: '' },
+  timestamp: { type: Date, default: Date.now }
+});
+const AuditLog = mongoose.model('AuditLog', auditLogSchema);
+
+async function logAudit(actor, action, target, details = '') {
+  try {
+    await AuditLog.create({ actor, action, target, details });
+  } catch {
+    // Non-blocking audit logger
+  }
+}
 
 mongoose.connection.once('open', async () => {
   try {
@@ -190,8 +208,8 @@ async function getAdminCredentials() {
       key: 'main_admin',
       adminId: DEFAULT_ADMIN_ID,
       password: hashPassword(DEFAULT_ADMIN_PASS),
-      theme: 'dark',
-      notice: '📢 MAKAUT B.Tech Semester Results Published! Students can verify QR Grade Cards or submit Re-evaluation requests online.'
+      theme: 'light',
+      notice: '📢 MAKAUT B.Tech Semester Results Published! Download Consolidated Transcript, Admit Card & QR Grade Card online.'
     });
   }
   return config;
@@ -199,7 +217,9 @@ async function getAdminCredentials() {
 
 async function computeAcademicSummary(rollNo) {
   const allSems = await Student.find({ rollNo });
-  if (allSems.length === 0) return { cgpa: 0, semestersCount: 0, backlogs: [], semesterHistory: [] };
+  if (allSems.length === 0) {
+    return { cgpa: 0, totalCreditsEarned: 0, semestersCount: 0, backlogs: [], semesterHistory: [] };
+  }
 
   let totalCr = 0;
   let totalCrPts = 0;
@@ -215,8 +235,13 @@ async function computeAcademicSummary(rollNo) {
       year: s.year,
       semester: s.semester,
       session: s.session,
+      total: s.total,
+      maxTotal: (s.subjects || []).length * 100,
+      percentage: s.percentage,
+      credits: semCredits,
       sgpa: s.sgpa,
-      status: s.status
+      status: s.status,
+      graceApplied: Boolean(s.graceApplied)
     });
 
     (s.subjects || []).forEach((sub, idx) => {
@@ -233,10 +258,16 @@ async function computeAcademicSummary(rollNo) {
   }
 
   const cgpa = totalCr > 0 ? Number((totalCrPts / totalCr).toFixed(2)) : 0;
-  return { cgpa, semestersCount: allSems.length, backlogs, semesterHistory };
+  return {
+    cgpa,
+    totalCreditsEarned: Number(totalCr.toFixed(1)),
+    semestersCount: allSems.length,
+    backlogs,
+    semesterHistory
+  };
 }
 
-// --- NOTICE BOARD & THEME ROUTES ---
+// --- NOTICE BOARD, THEME & AUDIT LOG ROUTES ---
 app.get('/api/notice', async (req, res) => {
   try {
     const config = await getAdminCredentials();
@@ -252,6 +283,7 @@ app.post('/api/admin/notice', requireAdmin, async (req, res) => {
     const config = await getAdminCredentials();
     config.notice = String(notice || '').trim();
     await config.save();
+    await logAudit(req.admin.adminId, 'UPDATE_NOTICE', 'Notice Board', config.notice.slice(0, 60));
     res.json({ message: 'Examination Notice Board updated live!', notice: config.notice });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -261,7 +293,7 @@ app.post('/api/admin/notice', requireAdmin, async (req, res) => {
 app.get('/api/theme', async (req, res) => {
   try {
     const config = await getAdminCredentials();
-    res.json({ theme: config.theme || 'dark' });
+    res.json({ theme: config.theme || 'light' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -282,6 +314,15 @@ app.post('/api/admin/theme', requireAdmin, async (req, res) => {
   }
 });
 
+app.get('/api/admin/audit-logs', requireAdmin, async (req, res) => {
+  try {
+    const logs = await AuditLog.find({}).sort({ timestamp: -1 }).limit(60);
+    res.json(logs);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // --- AUTHENTICATION & PASSWORD MANAGEMENT ---
 app.post('/api/login', async (req, res) => {
   try {
@@ -295,6 +336,7 @@ app.post('/api/login', async (req, res) => {
           await admin.save();
         }
         const token = signToken({ role: 'admin', adminId: admin.adminId });
+        await logAudit(admin.adminId, 'ADMIN_LOGIN', 'Admin Portal', 'Authenticated via JWT');
         return res.json({
           role: 'admin',
           adminId: admin.adminId,
@@ -353,6 +395,7 @@ app.post('/api/admin/change-password', requireAdmin, async (req, res) => {
     await admin.save();
 
     const newToken = signToken({ role: 'admin', adminId: admin.adminId });
+    await logAudit(admin.adminId, 'CHANGE_ADMIN_CREDENTIALS', admin.adminId, 'Updated hashed password');
     res.json({
       message: 'Admin credentials hashed & saved permanently in MongoDB!',
       adminId: admin.adminId,
@@ -363,7 +406,6 @@ app.post('/api/admin/change-password', requireAdmin, async (req, res) => {
   }
 });
 
-// Student Self-Service Password Change
 app.post('/api/student/change-password', requireStudent, async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
@@ -384,8 +426,81 @@ app.post('/api/student/change-password', requireStudent, async (req, res) => {
 
     const hashed = hashPassword(newPassword.trim());
     await Student.updateMany({ rollNo }, { $set: { password: hashed } });
+    await logAudit(rollNo, 'STUDENT_PASSWORD_CHANGE', rollNo, 'Student updated self-service password');
 
     res.json({ message: 'Your student password has been updated securely!' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- GRACE MARKS & MODERATION RULE ENGINE (MAKAUT 1-3 Marks Rule) ---
+app.post('/api/admin/apply-grace', requireAdmin, async (req, res) => {
+  try {
+    const { rollNo, semester, maxGrace = 3 } = req.body;
+    const targetRoll = String(rollNo || '').trim();
+    const doc = await Student.findOne({ rollNo: targetRoll, semester });
+    if (!doc) {
+      return res.status(404).json({ error: `Record for ${targetRoll} (${semester}) not found` });
+    }
+
+    const newInternal = [...doc.internalMarks];
+    const newEndSem = [...doc.endSemMarks];
+    let graceUsed = 0;
+    const gracedSubjects = [];
+
+    for (let i = 0; i < doc.subjects.length; i++) {
+      const totalSub = newInternal[i] + newEndSem[i];
+      const deficit = 40 - totalSub;
+      if (deficit > 0 && deficit <= Number(maxGrace)) {
+        const sub = doc.subjects[i];
+        const maxEse = sub.type === 'lab' ? 60 : 70;
+        if (newEndSem[i] + deficit <= maxEse) {
+          newEndSem[i] += deficit;
+        } else {
+          newInternal[i] += deficit;
+        }
+        graceUsed += deficit;
+        gracedSubjects.push(`${sub.code} (+${deficit})`);
+      }
+    }
+
+    if (graceUsed === 0) {
+      return res.status(400).json({
+        error: `No borderline subjects (37–39 marks) eligible for ≤${maxGrace} grace marks in ${semester}.`
+      });
+    }
+
+    const computed = await executeCpp([
+      'calc',
+      targetRoll,
+      doc.name,
+      newInternal.join(','),
+      newEndSem.join(','),
+      doc.credits.join(',')
+    ]);
+
+    doc.internalMarks = newInternal;
+    doc.endSemMarks = newEndSem;
+    doc.total = computed.total;
+    doc.percentage = computed.percentage;
+    doc.sgpa = computed.sgpa;
+    doc.grade = computed.grade;
+    doc.status = computed.status.startsWith('PASS') ? 'PASS (Grace)' : computed.status;
+    doc.graceApplied = true;
+    await doc.save();
+
+    await logAudit(
+      req.admin.adminId,
+      'APPLY_GRACE_MARKS',
+      `${targetRoll} (${semester})`,
+      `Awarded +${graceUsed} marks in ${gracedSubjects.join(', ')} -> SGPA ${computed.sgpa}`
+    );
+
+    res.json({
+      message: `Grace Moderation Applied (${gracedSubjects.join(', ')}) — New SGPA: ${computed.sgpa} (${doc.status})`,
+      student: doc
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -421,6 +536,8 @@ app.post('/api/scrutiny', requireStudent, async (req, res) => {
       currentMarks: Number(currentMarks),
       reason: String(reason || '').trim()
     });
+
+    await logAudit(rollNo, 'SUBMIT_SCRUTINY', `${subjectCode} (${semester})`, reason);
 
     res.status(201).json({
       message: `Re-evaluation request submitted for ${subjectCode} (${subjectName})`,
@@ -461,6 +578,13 @@ app.put('/api/admin/scrutiny/:id', requireAdmin, async (req, res) => {
       { new: true }
     );
     if (!updated) return res.status(404).json({ error: 'Request not found' });
+
+    await logAudit(
+      req.admin.adminId,
+      `SCRUTINY_${status.toUpperCase()}`,
+      `${updated.rollNo} - ${updated.subjectCode}`,
+      adminNote || ''
+    );
     res.json({ message: `Scrutiny request marked as ${status}`, request: updated });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -527,6 +651,7 @@ app.post('/api/students', requireAdmin, async (req, res) => {
     });
 
     const summary = await computeAcademicSummary(cleanRoll);
+    await logAudit(req.admin.adminId, 'PUBLISH_RESULT', `${cleanRoll} (${semester})`, `SGPA: ${computed.sgpa}, CGPA: ${summary.cgpa}`);
 
     res.status(201).json({
       message: `Published ${semester} result (SGPA ${computed.sgpa}) & updated CGPA (${summary.cgpa})`,
@@ -620,6 +745,8 @@ app.post('/api/students/bulk', requireAdmin, async (req, res) => {
       inserted++;
     }
 
+    await logAudit(req.admin.adminId, 'BULK_CSV_UPLOAD', `${inserted} Records`, `Skipped: ${skipped}`);
+
     res.json({
       message: `Bulk Publish Complete: ${inserted} added via C++ Engine, ${skipped} skipped.`,
       inserted,
@@ -657,7 +784,7 @@ app.get('/api/students', async (req, res) => {
     const enriched = cppSorted.map((item) => {
       const prof = profileMap.get(item.rollNo) || {};
       const realRoll = prof.rollNo || item.rollNo.split('__')[0];
-      const summary = summaryMap.get(realRoll) || { cgpa: item.sgpa, semestersCount: 1, backlogs: [], semesterHistory: [] };
+      const summary = summaryMap.get(realRoll) || { cgpa: item.sgpa, totalCreditsEarned: 0, semestersCount: 1, backlogs: [], semesterHistory: [] };
       return {
         ...item,
         rollNo: realRoll,
@@ -671,6 +798,8 @@ app.get('/api/students', async (req, res) => {
         semester: prof.semester || '',
         subjects: prof.subjects || [],
         photo: prof.photo || '',
+        status: prof.status || item.status,
+        graceApplied: Boolean(prof.graceApplied),
         ...summary
       };
     });
@@ -710,6 +839,8 @@ app.get('/api/students/:rollNo', async (req, res) => {
       semester: chosenDoc.semester || '',
       subjects: chosenDoc.subjects || [],
       photo: chosenDoc.photo || '',
+      status: chosenDoc.status || result.status,
+      graceApplied: Boolean(chosenDoc.graceApplied),
       ...summary
     });
   } catch (err) {
@@ -798,9 +929,11 @@ app.put('/api/students/:rollNo', requireAdmin, async (req, res) => {
     existing.sgpa = computed.sgpa;
     existing.grade = computed.grade;
     existing.status = computed.status;
+    existing.graceApplied = false;
 
     await existing.save();
     const summary = await computeAcademicSummary(targetRoll);
+    await logAudit(req.admin.adminId, 'EDIT_MARKS', `${targetRoll} (${semester})`, `Updated SGPA: ${computed.sgpa}`);
 
     res.json({
       message: `Updated ${semester} (SGPA ${computed.sgpa}) & CGPA (${summary.cgpa})!`,
@@ -813,9 +946,11 @@ app.put('/api/students/:rollNo', requireAdmin, async (req, res) => {
 
 app.delete('/api/students/:rollNo', requireAdmin, async (req, res) => {
   try {
-    const query = { rollNo: req.params.rollNo.trim() };
+    const targetRoll = req.params.rollNo.trim();
+    const query = { rollNo: targetRoll };
     if (req.query.semester) query.semester = req.query.semester;
     await Student.deleteOne(query);
+    await logAudit(req.admin.adminId, 'DELETE_RECORD', `${targetRoll} (${req.query.semester || 'All'})`, 'Removed record');
     res.json({ message: 'Deleted from MongoDB' });
   } catch (err) {
     res.status(500).json({ error: err.message });

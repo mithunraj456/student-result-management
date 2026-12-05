@@ -8,6 +8,8 @@ const VERIFY_URL = `${BASE_URL}/api/verify`;
 const LOGIN_URL = `${BASE_URL}/api/login`;
 const CHANGE_PASS_URL = `${BASE_URL}/api/admin/change-password`;
 const STUDENT_PASS_URL = `${BASE_URL}/api/student/change-password`;
+const GRACE_URL = `${BASE_URL}/api/admin/apply-grace`;
+const AUDIT_URL = `${BASE_URL}/api/admin/audit-logs`;
 const SCRUTINY_URL = `${BASE_URL}/api/scrutiny`;
 const STUDENT_SCRUTINY_URL = `${BASE_URL}/api/student/scrutiny`;
 const ADMIN_SCRUTINY_URL = `${BASE_URL}/api/admin/scrutiny`;
@@ -163,15 +165,15 @@ function PublicVerificationScreen({ rollNo }) {
         {loading ? (
           <p>Verifying digital signature with University Database...</p>
         ) : !data || !data.valid ? (
-          <div style={{ padding: '20px', border: '1px solid #ef4444', borderRadius: '12px', color: '#ef4444' }}>
+          <div style={{ padding: '20px', border: '1.5px solid #ef4444', borderRadius: '18px', color: '#ef4444' }}>
             <h3>❌ UNVERIFIED / INVALID RECORD</h3>
             <p style={{ fontSize: '0.9rem', marginTop: '6px' }}>
               {data?.error || 'No official record matches this QR code.'}
             </p>
           </div>
         ) : (
-          <div style={{ textAlign: 'left', border: '1px solid #eab308', borderRadius: '12px', padding: '20px' }}>
-            <div style={{ color: '#22c55e', fontWeight: 700, fontSize: '1.05rem', marginBottom: '14px', textAlign: 'center' }}>
+          <div style={{ textAlign: 'left', border: '1.5px solid var(--gold-primary)', borderRadius: '18px', padding: '20px' }}>
+            <div style={{ color: '#16a34a', fontWeight: 800, fontSize: '1.05rem', marginBottom: '14px', textAlign: 'center' }}>
               ✅ AUTHENTIC UNIVERSITY RECORD VERIFIED
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '16px' }}>
@@ -180,12 +182,12 @@ function PublicVerificationScreen({ rollNo }) {
                 <div><strong>University Roll No.:</strong> <span className="mono">{data.rollNo}</span></div>
                 <div><strong>Registration No.:</strong> <span className="mono">{data.regNo}</span></div>
                 <div><strong>Latest Semester:</strong> {data.year} ({data.semester}) • {data.session}</div>
-                <div><strong>Latest SGPA:</strong> <strong style={{ color: '#eab308' }}>{Number(data.sgpa).toFixed(2)}</strong></div>
-                <div><strong>Cumulative CGPA ({data.semestersCount || 1} Sem):</strong> <strong style={{ color: '#22c55e' }}>{Number(data.cgpa || data.sgpa).toFixed(2)}</strong></div>
+                <div><strong>Latest SGPA:</strong> <strong style={{ color: 'var(--gold-primary)' }}>{Number(data.sgpa).toFixed(2)}</strong></div>
+                <div><strong>Cumulative CGPA ({data.semestersCount || 1} Sem):</strong> <strong style={{ color: '#16a34a' }}>{Number(data.cgpa || data.sgpa).toFixed(2)}</strong></div>
                 <div><strong>Pending XP Backlogs:</strong> <strong>{data.backlogsCount || 0}</strong></div>
               </div>
               {data.photo && (
-                <img src={data.photo} alt={data.name} style={{ width: '90px', height: '105px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #eab308' }} />
+                <img src={data.photo} alt={data.name} style={{ width: '90px', height: '105px', objectFit: 'cover', borderRadius: '14px', border: '1.5px solid var(--gold-primary)' }} />
               )}
             </div>
           </div>
@@ -200,6 +202,190 @@ function PublicVerificationScreen({ rollNo }) {
         >
           ← Go to Main Result Portal
         </button>
+      </div>
+    </div>
+  );
+}
+
+// Feature #11: Automated What-If SGPA / CGPA Target Simulator
+function CgpaTargetSimulator({ student }) {
+  const currentCgpa = Number(student.cgpa || student.sgpa || 0);
+  const completedSems = Number(student.semestersCount || 1);
+  const [targetCgpa, setTargetCgpa] = useState('9.00');
+  const [remainingSems, setRemainingSems] = useState(String(Math.max(8 - completedSems, 1)));
+
+  const target = parseFloat(targetCgpa) || 0;
+  const rem = parseInt(remainingSems, 10) || 1;
+  const totalSems = completedSems + rem;
+  const requiredSgpa = (target * totalSems - currentCgpa * completedSems) / rem;
+
+  let statusText = '';
+  let statusColor = '#16a34a';
+  if (requiredSgpa > 10) {
+    statusText = `⚠️ Mathematically above 10.00 scale (${requiredSgpa.toFixed(2)} needed). Max achievable CGPA with 10.0 SGPA is ${((currentCgpa * completedSems + 10 * rem) / totalSems).toFixed(2)}.`;
+    statusColor = '#ef4444';
+  } else if (requiredSgpa <= 0) {
+    statusText = '🎉 You have already surpassed this target CGPA!';
+  } else {
+    statusText = `🎯 You need an average SGPA of ${requiredSgpa.toFixed(2)} across the next ${rem} semester(s) to hit ${target.toFixed(2)} CGPA.`;
+  }
+
+  return (
+    <div className="luxury-panel no-print" style={{ maxWidth: '1020px', margin: '18px auto', padding: '22px' }}>
+      <h3 style={{ fontSize: '1rem', marginBottom: '6px', color: 'var(--gold-primary)' }}>
+        🎯 What-If SGPA / CGPA Target Simulator
+      </h3>
+      <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '14px' }}>
+        Current Cumulative CGPA: <strong>{currentCgpa.toFixed(2)}</strong> across <strong>{completedSems}</strong> completed semester(s).
+      </p>
+      <div className="row-2" style={{ marginBottom: '12px' }}>
+        <div className="field-box" style={{ marginBottom: 0 }}>
+          <label>DESIRED TARGET CGPA (OUT OF 10.0)</label>
+          <input
+            type="number"
+            step="0.01"
+            min="4"
+            max="10"
+            value={targetCgpa}
+            onChange={(e) => setTargetCgpa(e.target.value)}
+          />
+        </div>
+        <div className="field-box" style={{ marginBottom: 0 }}>
+          <label>REMAINING SEMESTERS (1 TO 7)</label>
+          <input
+            type="number"
+            min="1"
+            max="7"
+            value={remainingSems}
+            onChange={(e) => setRemainingSems(e.target.value)}
+          />
+        </div>
+      </div>
+      <div style={{ padding: '12px 16px', borderRadius: '14px', background: 'var(--gold-soft)', fontWeight: 700, fontSize: '0.85rem', color: statusColor }}>
+        {statusText}
+      </div>
+    </div>
+  );
+}
+
+// Feature #13: Consolidated B.Tech Transcript & Admit Card Modal
+function TranscriptAndAdmitModal({ student, mode, onClose }) {
+  const history = student.semesterHistory || [];
+  const nextSemNumber = Math.min((student.semestersCount || 1) + 1, 8);
+  const nextSemLabel = `${nextSemNumber}${nextSemNumber === 1 ? 'st' : nextSemNumber === 2 ? 'nd' : nextSemNumber === 3 ? 'rd' : 'th'} Semester`;
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="grade-modal official-wide" onClick={(e) => e.stopPropagation()}>
+        <div className="gold-double-border">
+          <div className="modal-head">
+            <div className="modal-univ">{student.universityName}</div>
+            <div className="modal-col">{student.collegeName}</div>
+            <div className="modal-ribbon">
+              {mode === 'transcript'
+                ? 'CONSOLIDATED B.TECH ACADEMIC TRANSCRIPT (ALL SEMESTERS)'
+                : `PROVISIONAL EXAMINATION ADMIT CARD • ${nextSemLabel.toUpperCase()}`}
+            </div>
+          </div>
+
+          <div className="modal-bio">
+            <div className="bio-lines">
+              <div><span>CANDIDATE NAME:</span> <strong>{student.name.toUpperCase()}</strong></div>
+              <div><span>UNIVERSITY ROLL NO.:</span> <strong className="mono">{student.rollNo}</strong></div>
+              <div><span>REGISTRATION NO.:</span> <strong className="mono">{student.regNo}</strong></div>
+              <div><span>PROGRAM / STREAM:</span> <strong>B.Tech in Computer Science &amp; Engineering</strong></div>
+              <div><span>FATHER&apos;S NAME:</span> <strong>{student.fatherName}</strong></div>
+              <div><span>MOTHER&apos;S NAME:</span> <strong>{student.motherName}</strong></div>
+            </div>
+            {student.photo && <img src={student.photo} alt={student.name} className="modal-photo" />}
+          </div>
+
+          {mode === 'transcript' ? (
+            <>
+              <table className="modal-table">
+                <thead>
+                  <tr>
+                    <th>ACADEMIC YEAR</th>
+                    <th>SEMESTER</th>
+                    <th>SESSION</th>
+                    <th>TOTAL MARKS</th>
+                    <th>PERCENTAGE</th>
+                    <th>CREDITS</th>
+                    <th>SGPA</th>
+                    <th>RESULT STATUS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.map((h, i) => (
+                    <tr key={i}>
+                      <td>{h.year}</td>
+                      <td><strong>{h.semester}</strong></td>
+                      <td className="mono">{h.session}</td>
+                      <td className="mono">{h.total} / {h.maxTotal}</td>
+                      <td className="mono">{Number(h.percentage || 0).toFixed(2)}%</td>
+                      <td className="mono">{Number(h.credits || 0).toFixed(1)}</td>
+                      <td className="mono"><strong>{Number(h.sgpa || 0).toFixed(2)}</strong></td>
+                      <td><strong>{h.status}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div className="modal-stats">
+                <div>
+                  <span>SEMESTERS COMPLETED</span>
+                  <strong className="mono">{student.semestersCount || history.length}</strong>
+                </div>
+                <div>
+                  <span>TOTAL CREDITS EARNED</span>
+                  <strong className="mono">{Number(student.totalCreditsEarned || student.totalCredits || 0).toFixed(1)}</strong>
+                </div>
+                <div>
+                  <span>FINAL CUMULATIVE CGPA</span>
+                  <strong className="mono gold-sgpa">{Number(student.cgpa || student.sgpa || 0).toFixed(2)} / 10.0</strong>
+                </div>
+                <div>
+                  <span>PENDING XP BACKLOGS</span>
+                  <strong className={(student.backlogs || []).length === 0 ? 'pass-c' : 'fail-c'}>
+                    {(student.backlogs || []).length}
+                  </strong>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div style={{ padding: '14px', borderRadius: '16px', background: 'var(--surface-inset)', fontSize: '0.84rem', lineHeight: '1.8' }}>
+              <div><strong>Examination Center:</strong> {student.collegeName} (Center Code: 276)</div>
+              <div><strong>Eligible Examination:</strong> MAKAUT Even/Odd Semester University Examinations — {nextSemLabel}</div>
+              <div><strong>Reporting Time:</strong> 30 Minutes Prior to Scheduled Shift with College Photo ID</div>
+              <div style={{ marginTop: '10px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                * Computer-generated Provisional Admit Card verified against University Examination Cell records.
+              </div>
+            </div>
+          )}
+
+          <div className="sign-footer">
+            <div>
+              <div className="sign-rule"></div>
+              <span>Candidate Signature</span>
+            </div>
+            <div className="grade-legend">
+              VERIFIED DIGITAL DOCUMENT • BBIT EXAMINATION CELL
+            </div>
+            <div>
+              <div className="sign-rule"></div>
+              <span>Controller of Examinations</span>
+            </div>
+          </div>
+
+          <div className="modal-footer-btns no-print">
+            <button className="btn-solid-gold" onClick={() => window.print()}>
+              🖨️ Print {mode === 'transcript' ? 'Consolidated Transcript' : 'Admit Card'}
+            </button>
+            <button className="btn-outline-gold" onClick={onClose}>
+              Close
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -245,28 +431,28 @@ function SubjectAnalyticsPanel({ students }) {
   const subjectList = Object.values(subjectStats);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div style={{ border: '1px solid rgba(234,179,8,0.35)', borderRadius: '12px', padding: '18px' }}>
-        <h3 style={{ fontSize: '0.95rem', marginBottom: '12px', color: '#eab308' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+      <div style={{ border: '1.5px solid var(--border-subtle)', borderRadius: '20px', padding: '18px' }}>
+        <h3 style={{ fontSize: '0.95rem', marginBottom: '12px', color: 'var(--gold-primary)' }}>
           📊 OVERALL GRADE DISTRIBUTION (ALL SUBJECTS)
         </h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '10px', alignItems: 'end', height: '130px', paddingTop: '14px' }}>
           {Object.entries(gradeCounts).map(([grade, count]) => {
             const pct = Math.round((count / maxGradeVal) * 100);
-            const barColor = grade === 'F' ? '#ef4444' : grade === 'O' || grade === 'E' ? '#22c55e' : '#eab308';
+            const barColor = grade === 'F' ? '#ef4444' : grade === 'O' || grade === 'E' ? '#22c55e' : 'var(--gold-primary)';
             return (
               <div key={grade} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
-                <span className="mono" style={{ fontSize: '0.78rem', fontWeight: 700, marginBottom: '4px' }}>{count}</span>
-                <div style={{ width: '65%', height: `${Math.max(pct, 6)}%`, background: barColor, borderRadius: '6px 6px 0 0', transition: 'height 0.3s' }} />
-                <span style={{ fontSize: '0.82rem', fontWeight: 700, marginTop: '6px' }}>{grade}</span>
+                <span className="mono" style={{ fontSize: '0.78rem', fontWeight: 800, marginBottom: '4px' }}>{count}</span>
+                <div style={{ width: '62%', height: `${Math.max(pct, 8)}%`, background: barColor, borderRadius: '10px 10px 4px 4px', transition: 'height 0.3s' }} />
+                <span style={{ fontSize: '0.82rem', fontWeight: 800, marginTop: '6px' }}>{grade}</span>
               </div>
             );
           })}
         </div>
       </div>
 
-      <div style={{ border: '1px solid rgba(234,179,8,0.35)', borderRadius: '12px', padding: '18px' }}>
-        <h3 style={{ fontSize: '0.95rem', marginBottom: '12px', color: '#eab308' }}>
+      <div style={{ border: '1.5px solid var(--border-subtle)', borderRadius: '20px', padding: '18px' }}>
+        <h3 style={{ fontSize: '0.95rem', marginBottom: '12px', color: 'var(--gold-primary)' }}>
           📘 SUBJECT-WISE PERFORMANCE &amp; PASS RATE BREAKDOWN
         </h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -274,15 +460,15 @@ function SubjectAnalyticsPanel({ students }) {
             const avg = (s.totalMarks / s.count).toFixed(1);
             const passPct = ((s.passCount / s.count) * 100).toFixed(0);
             return (
-              <div key={s.code} style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(234,179,8,0.06)' }}>
+              <div key={s.code} style={{ padding: '12px 14px', borderRadius: '14px', background: 'var(--gold-soft)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', marginBottom: '6px' }}>
                   <span><strong>{s.code}</strong> — {s.name} ({s.count} Students)</span>
                   <span className="mono">
-                    Avg: <strong>{avg}%</strong> | High: <strong>{s.highest}</strong> | Pass: <strong style={{ color: Number(passPct) >= 75 ? '#22c55e' : '#ef4444' }}>{passPct}%</strong>
+                    Avg: <strong>{avg}%</strong> | High: <strong>{s.highest}</strong> | Pass: <strong style={{ color: Number(passPct) >= 75 ? '#16a34a' : '#ef4444' }}>{passPct}%</strong>
                   </span>
                 </div>
-                <div style={{ width: '100%', height: '8px', background: 'rgba(128,128,128,0.2)', borderRadius: '99px', overflow: 'hidden' }}>
-                  <div style={{ width: `${avg}%`, height: '100%', background: 'linear-gradient(90deg, #b48a1e, #eab308)' }} />
+                <div style={{ width: '100%', height: '9px', background: 'rgba(128,128,128,0.2)', borderRadius: '99px', overflow: 'hidden' }}>
+                  <div style={{ width: `${avg}%`, height: '100%', background: 'linear-gradient(90deg, var(--gold-primary), var(--gold-bright))' }} />
                 </div>
               </div>
             );
@@ -293,7 +479,7 @@ function SubjectAnalyticsPanel({ students }) {
   );
 }
 
-function GradeCardView({ student, onClose, showClose, onSwitchSemester, isStudentSelf, onApplyReeval }) {
+function GradeCardView({ student, onClose, showClose, onSwitchSemester, isStudentSelf, onApplyReeval, onOpenDocModal }) {
   const subs = student.subjects || [];
   const theoryRows = [];
   const labRows = [];
@@ -337,13 +523,13 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester, isStuden
 
       {history.length > 1 && onSwitchSemester && (
         <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.78rem', fontWeight: 700, opacity: 0.8 }}>SELECT SEMESTER:</span>
+          <span style={{ fontSize: '0.78rem', fontWeight: 800, opacity: 0.8 }}>SELECT SEMESTER:</span>
           {history.map((h) => (
             <button
               key={h.semester}
               type="button"
               className={h.semester === student.semester ? 'btn-solid-gold' : 'btn-outline-gold'}
-              style={{ padding: '4px 10px', fontSize: '0.76rem' }}
+              style={{ padding: '5px 12px', fontSize: '0.76rem' }}
               onClick={() => onSwitchSemester(student.rollNo, h.semester)}
             >
               {h.semester} (SGPA: {Number(h.sgpa).toFixed(2)})
@@ -366,9 +552,9 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester, isStuden
             <img
               src={qrImgUrl}
               alt="Verify QR"
-              style={{ width: '82px', height: '82px', padding: '4px', background: '#fff', borderRadius: '6px', border: '1px solid #b48a1e' }}
+              style={{ width: '82px', height: '82px', padding: '4px', background: '#fff', borderRadius: '10px', border: '1.5px solid var(--gold-primary)' }}
             />
-            <div style={{ fontSize: '0.62rem', opacity: 0.8, marginTop: '2px' }}>Scan to Verify</div>
+            <div style={{ fontSize: '0.62rem', opacity: 0.8, marginTop: '2px', fontWeight: 700 }}>Scan to Verify</div>
           </div>
           {student.photo && (
             <img src={student.photo} alt="Candidate" className="modal-photo" />
@@ -378,7 +564,7 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester, isStuden
 
       {theoryRows.length > 0 && (
         <>
-          <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#b48a1e', margin: '10px 0 6px', letterSpacing: '0.5px' }}>
+          <div style={{ fontWeight: 800, fontSize: '0.8rem', color: 'var(--gold-primary)', margin: '10px 0 6px', letterSpacing: '0.5px' }}>
             PART I : THEORY SUBJECTS (CA : 30 + THEORY ESE : 70)
           </div>
           <table className="modal-table">
@@ -413,7 +599,7 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester, isStuden
                       <button
                         type="button"
                         className="btn-outline-gold"
-                        style={{ padding: '2px 7px', fontSize: '0.7rem' }}
+                        style={{ padding: '3px 8px', fontSize: '0.7rem' }}
                         onClick={() => onApplyReeval(r.sub, r.total)}
                       >
                         Review
@@ -429,7 +615,7 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester, isStuden
 
       {labRows.length > 0 && (
         <>
-          <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#b48a1e', margin: '14px 0 6px', letterSpacing: '0.5px' }}>
+          <div style={{ fontWeight: 800, fontSize: '0.8rem', color: 'var(--gold-primary)', margin: '14px 0 6px', letterSpacing: '0.5px' }}>
             PART II : LABORATORY / PRACTICAL SUBJECTS (PCA : 40 + PRACTICAL ESE : 60)
           </div>
           <table className="modal-table">
@@ -464,7 +650,7 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester, isStuden
                       <button
                         type="button"
                         className="btn-outline-gold"
-                        style={{ padding: '2px 7px', fontSize: '0.7rem' }}
+                        style={{ padding: '3px 8px', fontSize: '0.7rem' }}
                         onClick={() => onApplyReeval(r.sub, r.total)}
                       >
                         Review
@@ -493,7 +679,7 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester, isStuden
         </div>
         <div>
           <span>CUMULATIVE CGPA ({student.semestersCount || 1} SEM)</span>
-          <strong className="mono" style={{ color: '#22c55e' }}>{Number(student.cgpa || student.sgpa || 0).toFixed(2)}</strong>
+          <strong className="mono" style={{ color: '#16a34a' }}>{Number(student.cgpa || student.sgpa || 0).toFixed(2)}</strong>
         </div>
         <div>
           <span>RESULT STATUS</span>
@@ -504,7 +690,7 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester, isStuden
       </div>
 
       {backlogs.length > 0 && (
-        <div style={{ marginTop: '10px', padding: '8px 12px', borderRadius: '8px', border: '1px solid #ef4444', background: 'rgba(239,68,68,0.1)', fontSize: '0.8rem' }}>
+        <div style={{ marginTop: '12px', padding: '10px 14px', borderRadius: '14px', border: '1.5px solid #ef4444', background: 'rgba(239,68,68,0.1)', fontSize: '0.8rem' }}>
           <strong style={{ color: '#ef4444' }}>⚠️ PENDING XP BACKLOG PAPERS ({backlogs.length}): </strong>
           {backlogs.map((b, i) => (
             <span key={i}>
@@ -530,8 +716,18 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester, isStuden
 
       <div className="modal-footer-btns no-print">
         <button className="btn-solid-gold" onClick={() => window.print()}>
-          🖨️ Print Official Grade Card
+          🖨️ Print Grade Card
         </button>
+        {onOpenDocModal && (
+          <>
+            <button className="btn-outline-gold" onClick={() => onOpenDocModal('transcript')}>
+              📜 Consolidated Transcript
+            </button>
+            <button className="btn-outline-gold" onClick={() => onOpenDocModal('admit')}>
+              🎫 Next Sem Admit Card
+            </button>
+          </>
+        )}
         <a
           href={verifyLink}
           target="_blank"
@@ -539,7 +735,7 @@ function GradeCardView({ student, onClose, showClose, onSwitchSemester, isStuden
           className="btn-outline-gold"
           style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
         >
-          🔗 Open Verification Link
+          🔗 Verify Link
         </a>
         {showClose && (
           <button className="btn-outline-gold" onClick={onClose}>
@@ -558,7 +754,7 @@ export default function App() {
     const saved = sessionStorage.getItem('srm_auth');
     return saved ? JSON.parse(saved) : null;
   });
-  const [theme, setTheme] = useState(() => localStorage.getItem('srm_theme') || 'dark');
+  const [theme, setTheme] = useState(() => localStorage.getItem('srm_theme') || 'light');
   const [noticeText, setNoticeText] = useState('');
   const [showNoticeModal, setShowNoticeModal] = useState(false);
   const [draftNotice, setDraftNotice] = useState('');
@@ -577,22 +773,24 @@ export default function App() {
   const [newAdminPass, setNewAdminPass] = useState('');
   const [passChangeMsg, setPassChangeMsg] = useState('');
 
-  // Student Self-Service Password & Scrutiny States
+  // Student Self-Service Password, Transcript/Admit & Scrutiny States
   const [myRecord, setMyRecord] = useState(null);
   const [myScrutinyList, setMyScrutinyList] = useState([]);
   const [showStudentPassModal, setShowStudentPassModal] = useState(false);
   const [curStudentPass, setCurStudentPass] = useState('');
   const [newStudentPass, setNewStudentPass] = useState('');
   const [studentPassMsg, setStudentPassMsg] = useState('');
+  const [docModalState, setDocModalState] = useState(null); // { student, mode: 'transcript' | 'admit' }
 
-  const [reevalTarget, setReevalTarget] = useState(null); // { sub, total }
+  const [reevalTarget, setReevalTarget] = useState(null);
   const [reevalReason, setReevalReason] = useState('');
 
-  // Admin Dashboard Tabs, Filters & Scrutiny Requests
-  const [adminTab, setAdminTab] = useState('ledger'); // 'ledger' | 'analytics' | 'scrutiny'
+  // Admin Dashboard Tabs, Filters, Audit Logs & Scrutiny Requests
+  const [adminTab, setAdminTab] = useState('ledger'); // 'ledger' | 'analytics' | 'scrutiny' | 'audit'
   const [filterSem, setFilterSem] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [adminScrutinyList, setAdminScrutinyList] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
 
   const [students, setStudents] = useState([]);
   const [editingKey, setEditingKey] = useState(null);
@@ -620,7 +818,7 @@ export default function App() {
   const [photo, setPhoto] = useState('');
   const [searchRoll, setSearchRoll] = useState('');
   const [selectedStudent, setSelectedStudent] = useState(null);
-  const [log, setLog] = useState('C++17 Examination Engine • Analytics, Scrutiny & JWT Security Active');
+  const [log, setLog] = useState('Claymorphism 3D Portal • Grace Rule, Transcript & Audit Trail Active');
 
   const getAuthHeaders = () => ({
     'Content-Type': 'application/json',
@@ -816,6 +1014,37 @@ export default function App() {
     }
   };
 
+  const fetchAuditLogs = async () => {
+    try {
+      const res = await fetch(AUDIT_URL, { headers: getAuthHeaders() });
+      const data = await res.json();
+      if (Array.isArray(data)) setAuditLogs(data);
+    } catch {
+      console.error('Error loading audit logs');
+    }
+  };
+
+  const handleApplyGraceMarks = async (st) => {
+    if (!window.confirm(`Apply MAKAUT Grace Moderation (up to +3 marks for borderline 37-39 subjects) for ${st.name} (${st.semester})?`)) return;
+    try {
+      const res = await fetch(GRACE_URL, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ rollNo: st.rollNo, semester: st.semester, maxGrace: 3 })
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        alert(data.error);
+      } else {
+        alert(`✅ ${data.message}`);
+        setLog(`✨ ${data.message}`);
+        fetchStudents();
+      }
+    } catch {
+      alert('Error applying grace moderation');
+    }
+  };
+
   const handleResolveScrutiny = async (id, status) => {
     const note = window.prompt(`Optional remark for marking this request as ${status}:`, status === 'Approved' ? 'Marks reviewed by Exam Cell' : 'No discrepancy found');
     if (note === null) return;
@@ -909,12 +1138,12 @@ export default function App() {
     }
   }, [auth]);
 
-  // --- LOGIN SCREEN WITH LIVE UNIVERSITY NOTICE BANNER ---
+  // --- LOGIN SCREEN ---
   if (!auth) {
     return (
       <div className="luxury-wrapper" style={{ maxWidth: '520px', margin: '45px auto' }}>
         {noticeText && (
-          <div style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: '10px', border: '1px solid #eab308', background: 'rgba(234,179,8,0.1)', fontSize: '0.84rem', lineHeight: '1.5' }}>
+          <div className="luxury-panel" style={{ marginBottom: '18px', padding: '14px 18px', fontSize: '0.84rem', lineHeight: '1.5', borderLeft: '4px solid var(--gold-primary)' }}>
             {noticeText}
           </div>
         )}
@@ -982,7 +1211,7 @@ export default function App() {
             </div>
 
             {loginError && (
-              <div style={{ color: '#ff6b6b', fontSize: '0.85rem', marginBottom: '12px' }}>
+              <div style={{ color: '#ef4444', fontSize: '0.85rem', marginBottom: '12px', fontWeight: 600 }}>
                 ⚠️ {loginError}
               </div>
             )}
@@ -996,9 +1225,9 @@ export default function App() {
             </button>
           </form>
 
-          <p style={{ fontSize: '0.78rem', opacity: 0.75, marginTop: '14px', textAlign: 'center' }}>
+          <p style={{ fontSize: '0.78rem', opacity: 0.78, marginTop: '14px', textAlign: 'center' }}>
             {loginRole === 'admin'
-              ? 'Secured with JWT Token & Scrypt Password Encryption.'
+              ? 'Secured with JWT Token, Scrypt Encryption & Security Audit Trail.'
               : 'Students can log in using their University Roll No. & Password (default: Registration No.).'}
           </p>
         </div>
@@ -1006,12 +1235,12 @@ export default function App() {
     );
   }
 
-  // --- STUDENT DASHBOARD (GRADE CARD + CHANGE PASSWORD + SCRUTINY TRACKER) ---
+  // --- STUDENT DASHBOARD ---
   if (auth.role === 'student') {
     return (
       <div className="luxury-wrapper">
         {noticeText && (
-          <div className="no-print" style={{ marginBottom: '14px', padding: '10px 16px', borderRadius: '10px', border: '1px solid #eab308', background: 'rgba(234,179,8,0.1)', fontSize: '0.84rem' }}>
+          <div className="luxury-panel no-print" style={{ marginBottom: '16px', padding: '12px 18px', fontSize: '0.84rem', borderLeft: '4px solid var(--gold-primary)' }}>
             {noticeText}
           </div>
         )}
@@ -1029,11 +1258,14 @@ export default function App() {
               <span className="green-dot"></span>
               Student Portal
             </span>
+            <button onClick={handleThemeToggle} className="btn-outline-gold">
+              {theme === 'dark' ? '☀️ White-Gold' : '🌙 Dark-Gold'}
+            </button>
             <button
               onClick={() => { setShowStudentPassModal(true); setStudentPassMsg(''); }}
               className="btn-outline-gold"
             >
-              🔑 Change My Password
+              🔑 Change Password
             </button>
             <button onClick={handleLogout} className="btn-outline-gold">
               Logout
@@ -1046,60 +1278,73 @@ export default function App() {
             Loading your verified grade card...
           </div>
         ) : (
-          <div className="grade-modal official-wide" style={{ margin: '20px auto', position: 'static' }}>
-            <GradeCardView
-              student={myRecord}
-              showClose={false}
-              isStudentSelf={true}
-              onApplyReeval={(sub, total) => { setReevalTarget({ sub, total }); setReevalReason(''); }}
-              onSwitchSemester={(rNo, sem) => fetchMyResult(rNo, sem)}
-            />
-          </div>
+          <>
+            <div className="grade-modal official-wide" style={{ margin: '18px auto', position: 'static' }}>
+              <GradeCardView
+                student={myRecord}
+                showClose={false}
+                isStudentSelf={true}
+                onApplyReeval={(sub, total) => { setReevalTarget({ sub, total }); setReevalReason(''); }}
+                onSwitchSemester={(rNo, sem) => fetchMyResult(rNo, sem)}
+                onOpenDocModal={(mode) => setDocModalState({ student: myRecord, mode })}
+              />
+            </div>
+
+            <CgpaTargetSimulator student={myRecord} />
+          </>
         )}
 
-        {/* Student's Re-evaluation / Scrutiny Status Tracker */}
         {myScrutinyList.length > 0 && (
-          <div className="luxury-panel no-print" style={{ maxWidth: '960px', margin: '20px auto', padding: '22px' }}>
-            <h3 style={{ fontSize: '1rem', marginBottom: '12px', color: '#eab308' }}>
+          <div className="luxury-panel no-print" style={{ maxWidth: '1020px', margin: '18px auto', padding: '22px' }}>
+            <h3 style={{ fontSize: '1rem', marginBottom: '12px', color: 'var(--gold-primary)' }}>
               📝 My Re-evaluation / Scrutiny Requests
             </h3>
-            <table className="ledger-table">
-              <thead>
-                <tr>
-                  <th>SEMESTER</th>
-                  <th>SUBJECT</th>
-                  <th>CURRENT MARKS</th>
-                  <th>REASON</th>
-                  <th>STATUS</th>
-                  <th>EXAM CELL REMARK</th>
-                </tr>
-              </thead>
-              <tbody>
-                {myScrutinyList.map((req) => (
-                  <tr key={req._id}>
-                    <td>{req.semester}</td>
-                    <td><strong>{req.subjectCode}</strong> — {req.subjectName}</td>
-                    <td className="mono">{req.currentMarks}/100</td>
-                    <td>{req.reason}</td>
-                    <td>
-                      <span className={`status-tag ${req.status === 'Approved' ? 'pass' : req.status === 'Rejected' ? 'fail' : ''}`}>
-                        {req.status}
-                      </span>
-                    </td>
-                    <td>{req.adminNote || 'Awaiting review'}</td>
+            <div className="table-scroll">
+              <table className="ledger-table">
+                <thead>
+                  <tr>
+                    <th>SEMESTER</th>
+                    <th>SUBJECT</th>
+                    <th>CURRENT MARKS</th>
+                    <th>REASON</th>
+                    <th>STATUS</th>
+                    <th>EXAM CELL REMARK</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {myScrutinyList.map((req) => (
+                    <tr key={req._id}>
+                      <td>{req.semester}</td>
+                      <td><strong>{req.subjectCode}</strong> — {req.subjectName}</td>
+                      <td className="mono">{req.currentMarks}/100</td>
+                      <td>{req.reason}</td>
+                      <td>
+                        <span className={`status-tag ${req.status === 'Approved' ? 'pass' : req.status === 'Rejected' ? 'fail' : ''}`}>
+                          {req.status}
+                        </span>
+                      </td>
+                      <td>{req.adminNote || 'Awaiting review'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
-        {/* Student Change Password Modal */}
+        {docModalState && (
+          <TranscriptAndAdmitModal
+            student={docModalState.student}
+            mode={docModalState.mode}
+            onClose={() => setDocModalState(null)}
+          />
+        )}
+
         {showStudentPassModal && (
           <div className="modal-overlay" onClick={() => setShowStudentPassModal(false)}>
             <div className="luxury-panel" style={{ maxWidth: '400px', width: '90%', padding: '26px' }} onClick={(e) => e.stopPropagation()}>
               <h2 style={{ marginBottom: '6px' }}>🔑 Change Student Password</h2>
-              <p style={{ fontSize: '0.8rem', opacity: 0.75, marginBottom: '16px' }}>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '16px' }}>
                 Replace your default Registration No. password with a personal password.
               </p>
               <form onSubmit={handleStudentPasswordChange}>
@@ -1111,7 +1356,7 @@ export default function App() {
                   <label>NEW PASSWORD (MIN 4 CHARS)</label>
                   <input type="password" value={newStudentPass} onChange={(e) => setNewStudentPass(e.target.value)} required />
                 </div>
-                {studentPassMsg && <div style={{ fontSize: '0.84rem', marginBottom: '12px', color: '#eab308' }}>{studentPassMsg}</div>}
+                {studentPassMsg && <div style={{ fontSize: '0.84rem', marginBottom: '12px', color: 'var(--gold-primary)', fontWeight: 700 }}>{studentPassMsg}</div>}
                 <div className="row-2">
                   <button type="submit" className="btn-solid-gold">Update Password</button>
                   <button type="button" className="btn-outline-gold" onClick={() => setShowStudentPassModal(false)}>Cancel</button>
@@ -1121,12 +1366,11 @@ export default function App() {
           </div>
         )}
 
-        {/* Student Re-evaluation Modal */}
         {reevalTarget && (
           <div className="modal-overlay" onClick={() => setReevalTarget(null)}>
             <div className="luxury-panel" style={{ maxWidth: '440px', width: '90%', padding: '26px' }} onClick={(e) => e.stopPropagation()}>
               <h2 style={{ marginBottom: '6px' }}>📝 Apply for Script Scrutiny / Re-evaluation</h2>
-              <p style={{ fontSize: '0.82rem', opacity: 0.8, marginBottom: '14px' }}>
+              <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '14px' }}>
                 Subject: <strong>{reevalTarget.sub.code} — {reevalTarget.sub.name}</strong> (Current Total: {reevalTarget.total}/100)
               </p>
               <form onSubmit={handleSubmitReeval}>
@@ -1356,7 +1600,6 @@ export default function App() {
     fetchStudents();
   };
 
-  // Filtered Students for Semester & Pass/XP Archive
   const filteredStudents = students.filter((s) => {
     const semOk = filterSem === 'ALL' || s.semester === filterSem;
     const statusOk =
@@ -1521,10 +1764,10 @@ export default function App() {
           </div>
         </div>
 
-        <div className="header-pills" style={{ flexWrap: 'wrap', gap: '8px' }}>
+        <div className="header-pills">
           <span className="gold-pill">
             <span className="green-dot"></span>
-            JWT Secured Admin
+            Claymorphism 3D • JWT Secured
           </span>
           <button
             onClick={() => { setDraftNotice(noticeText); setShowNoticeModal(true); }}
@@ -1572,7 +1815,7 @@ export default function App() {
 
       <div className="telemetry-bar">
         <span className="tel-msg">⚡ {log}</span>
-        <span className="tel-tag">10/10 Enterprise Features Live</span>
+        <span className="tel-tag">14/14 Enterprise Features Live</span>
       </div>
 
       <div className="main-grid">
@@ -1845,7 +2088,6 @@ export default function App() {
         </aside>
 
         <main className="luxury-panel">
-          {/* Admin Sub-View Switcher Tabs */}
           <div style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap' }}>
             <button
               type="button"
@@ -1866,12 +2108,52 @@ export default function App() {
               className={adminTab === 'scrutiny' ? 'btn-solid-gold' : 'btn-outline-gold'}
               onClick={() => { setAdminTab('scrutiny'); fetchAdminScrutiny(); }}
             >
-              📝 Scrutiny Requests {pendingScrutinyCount > 0 ? `(${pendingScrutinyCount} Pending)` : ''}
+              📝 Scrutiny Requests {pendingScrutinyCount > 0 ? `(${pendingScrutinyCount})` : ''}
+            </button>
+            <button
+              type="button"
+              className={adminTab === 'audit' ? 'btn-solid-gold' : 'btn-outline-gold'}
+              onClick={() => { setAdminTab('audit'); fetchAuditLogs(); }}
+            >
+              🛡️ Security Audit Log
             </button>
           </div>
 
           {adminTab === 'analytics' ? (
             <SubjectAnalyticsPanel students={filteredStudents} />
+          ) : adminTab === 'audit' ? (
+            <div className="table-scroll">
+              <table className="ledger-table">
+                <thead>
+                  <tr>
+                    <th>TIMESTAMP</th>
+                    <th>ACTOR</th>
+                    <th>ACTION</th>
+                    <th>TARGET</th>
+                    <th>DETAILS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {auditLogs.length === 0 ? (
+                    <tr>
+                      <td colSpan="5" className="empty-ledger">No audit events recorded yet.</td>
+                    </tr>
+                  ) : (
+                    auditLogs.map((a) => (
+                      <tr key={a._id}>
+                        <td className="mono" style={{ fontSize: '0.75rem' }}>
+                          {new Date(a.timestamp).toLocaleString()}
+                        </td>
+                        <td><strong>{a.actor}</strong></td>
+                        <td><span className="sem-badge-inline">{a.action}</span></td>
+                        <td className="mono">{a.target}</td>
+                        <td>{a.details}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           ) : adminTab === 'scrutiny' ? (
             <div className="table-scroll">
               <table className="ledger-table">
@@ -1941,7 +2223,7 @@ export default function App() {
                   />
                   <button onClick={handleSearch} className="btn-outline-gold">Search</button>
                 </div>
-                <div className="btn-cluster" style={{ flexWrap: 'wrap', gap: '8px' }}>
+                <div className="btn-cluster">
                   <button onClick={() => fetchStudents(false)} className="btn-outline-gold">All Records</button>
                   <button onClick={() => fetchStudents(true)} className="btn-solid-gold">
                     🏆 Merit List
@@ -1959,12 +2241,11 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Semester & Status Archive Filter Bar */}
               <div style={{ display: 'flex', gap: '10px', marginBottom: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.78rem', fontWeight: 700, opacity: 0.8 }}>ARCHIVE FILTERS:</span>
+                <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--text-muted)' }}>ARCHIVE FILTERS:</span>
                 <select
                   className="luxury-select"
-                  style={{ width: 'auto', padding: '6px 12px', fontSize: '0.8rem' }}
+                  style={{ width: 'auto', padding: '7px 14px', fontSize: '0.8rem' }}
                   value={filterSem}
                   onChange={(e) => setFilterSem(e.target.value)}
                 >
@@ -1975,7 +2256,7 @@ export default function App() {
                 </select>
                 <select
                   className="luxury-select"
-                  style={{ width: 'auto', padding: '6px 12px', fontSize: '0.8rem' }}
+                  style={{ width: 'auto', padding: '7px 14px', fontSize: '0.8rem' }}
                   value={filterStatus}
                   onChange={(e) => setFilterStatus(e.target.value)}
                 >
@@ -2043,7 +2324,7 @@ export default function App() {
                             </td>
                             <td>
                               <span className="sgpa-pill">SGPA: {Number(s.sgpa || 0).toFixed(2)}</span>
-                              <div style={{ fontSize: '0.74rem', marginTop: '4px', color: '#22c55e', fontWeight: 700 }}>
+                              <div style={{ fontSize: '0.74rem', marginTop: '4px', color: '#16a34a', fontWeight: 800 }}>
                                 CGPA: {Number(s.cgpa || s.sgpa || 0).toFixed(2)} ({s.semestersCount || 1} Sem)
                               </div>
                             </td>
@@ -2052,7 +2333,7 @@ export default function App() {
                                 {s.status}
                               </span>
                               {xpCount > 0 && (
-                                <div style={{ fontSize: '0.72rem', color: '#ef4444', marginTop: '3px', fontWeight: 600 }}>
+                                <div style={{ fontSize: '0.72rem', color: '#ef4444', marginTop: '3px', fontWeight: 700 }}>
                                   {xpCount} XP Pending
                                 </div>
                               )}
@@ -2061,9 +2342,19 @@ export default function App() {
                               <button className="btn-card-view" onClick={() => setSelectedStudent(s)}>
                                 Grade Card
                               </button>
+                              {xpCount > 0 && (
+                                <button
+                                  className="btn-outline-gold"
+                                  style={{ padding: '6px 9px', fontSize: '0.75rem', marginLeft: '5px' }}
+                                  title="Apply MAKAUT Grace Marks (+1 to +3)"
+                                  onClick={() => handleApplyGraceMarks(s)}
+                                >
+                                  ✨ Grace
+                                </button>
+                              )}
                               <button
                                 className="btn-outline-gold"
-                                style={{ padding: '6px 10px', fontSize: '0.78rem', marginLeft: '6px' }}
+                                style={{ padding: '6px 10px', fontSize: '0.76rem', marginLeft: '5px' }}
                                 onClick={() => handleEditClick(s)}
                               >
                                 Edit
@@ -2084,12 +2375,11 @@ export default function App() {
         </main>
       </div>
 
-      {/* Live Notice Board Editor Modal */}
       {showNoticeModal && (
         <div className="modal-overlay" onClick={() => setShowNoticeModal(false)}>
           <div className="luxury-panel" style={{ maxWidth: '480px', width: '90%', padding: '26px' }} onClick={(e) => e.stopPropagation()}>
             <h2 style={{ marginBottom: '6px' }}>📢 Examination Notice Board</h2>
-            <p style={{ fontSize: '0.82rem', opacity: 0.75, marginBottom: '16px' }}>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '16px' }}>
               Displayed live on the Login Page and Student Result Dashboard.
             </p>
             <form onSubmit={handleSaveNotice}>
@@ -2111,7 +2401,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Admin Change Password Modal */}
       {showChangePassModal && (
         <div className="modal-overlay" onClick={() => setShowChangePassModal(false)}>
           <div
@@ -2120,7 +2409,7 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <h2 style={{ marginBottom: '6px' }}>🔑 Update Admin Credentials</h2>
-            <p style={{ fontSize: '0.82rem', opacity: 0.75, marginBottom: '18px' }}>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '18px' }}>
               Encrypted with Scrypt &amp; saved in MongoDB Atlas.
             </p>
             <form onSubmit={handleAdminPasswordChange}>
@@ -2154,7 +2443,7 @@ export default function App() {
                 />
               </div>
               {passChangeMsg && (
-                <div style={{ fontSize: '0.85rem', marginBottom: '12px', color: '#e5c158' }}>
+                <div style={{ fontSize: '0.85rem', marginBottom: '12px', color: 'var(--gold-primary)', fontWeight: 700 }}>
                   {passChangeMsg}
                 </div>
               )}
@@ -2175,7 +2464,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Official Provisional Grade Card Modal */}
       {selectedStudent && (
         <div className="modal-overlay" onClick={() => setSelectedStudent(null)}>
           <div className="grade-modal official-wide" onClick={(e) => e.stopPropagation()}>
@@ -2184,9 +2472,21 @@ export default function App() {
               showClose={true}
               onClose={() => setSelectedStudent(null)}
               onSwitchSemester={switchModalSemester}
+              onOpenDocModal={(mode) => {
+                setDocModalState({ student: selectedStudent, mode });
+                setSelectedStudent(null);
+              }}
             />
           </div>
         </div>
+      )}
+
+      {docModalState && (
+        <TranscriptAndAdmitModal
+          student={docModalState.student}
+          mode={docModalState.mode}
+          onClose={() => setDocModalState(null)}
+        />
       )}
     </div>
   );
