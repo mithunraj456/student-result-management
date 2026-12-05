@@ -207,7 +207,6 @@ function PublicVerificationScreen({ rollNo }) {
   );
 }
 
-// Feature #11: Automated What-If SGPA / CGPA Target Simulator
 function CgpaTargetSimulator({ student }) {
   const currentCgpa = Number(student.cgpa || student.sgpa || 0);
   const completedSems = Number(student.semestersCount || 1);
@@ -231,7 +230,7 @@ function CgpaTargetSimulator({ student }) {
   }
 
   return (
-    <div className="luxury-panel no-print" style={{ maxWidth: '1020px', margin: '18px auto', padding: '22px' }}>
+    <div className="luxury-panel no-print" style={{ maxWidth: '1080px', margin: '18px auto', padding: '22px' }}>
       <h3 style={{ fontSize: '1rem', marginBottom: '6px', color: 'var(--gold-primary)' }}>
         🎯 What-If SGPA / CGPA Target Simulator
       </h3>
@@ -268,7 +267,6 @@ function CgpaTargetSimulator({ student }) {
   );
 }
 
-// Feature #13: Consolidated B.Tech Transcript & Admit Card Modal
 function TranscriptAndAdmitModal({ student, mode, onClose }) {
   const history = student.semesterHistory || [];
   const nextSemNumber = Math.min((student.semestersCount || 1) + 1, 8);
@@ -391,7 +389,6 @@ function TranscriptAndAdmitModal({ student, mode, onClose }) {
   );
 }
 
-// Subject-Wise Analytics & Grade Distribution Visual Component
 function SubjectAnalyticsPanel({ students }) {
   if (!students || students.length === 0) {
     return (
@@ -766,27 +763,25 @@ export default function App() {
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
 
-  // Admin Password Modal
   const [showChangePassModal, setShowChangePassModal] = useState(false);
   const [currentAdminPass, setCurrentAdminPass] = useState('');
   const [newAdminId, setNewAdminId] = useState('');
   const [newAdminPass, setNewAdminPass] = useState('');
   const [passChangeMsg, setPassChangeMsg] = useState('');
 
-  // Student Self-Service Password, Transcript/Admit & Scrutiny States
   const [myRecord, setMyRecord] = useState(null);
   const [myScrutinyList, setMyScrutinyList] = useState([]);
   const [showStudentPassModal, setShowStudentPassModal] = useState(false);
   const [curStudentPass, setCurStudentPass] = useState('');
   const [newStudentPass, setNewStudentPass] = useState('');
   const [studentPassMsg, setStudentPassMsg] = useState('');
-  const [docModalState, setDocModalState] = useState(null); // { student, mode: 'transcript' | 'admit' }
+  const [docModalState, setDocModalState] = useState(null);
 
   const [reevalTarget, setReevalTarget] = useState(null);
   const [reevalReason, setReevalReason] = useState('');
 
-  // Admin Dashboard Tabs, Filters, Audit Logs & Scrutiny Requests
-  const [adminTab, setAdminTab] = useState('ledger'); // 'ledger' | 'analytics' | 'scrutiny' | 'audit'
+  // Separate Full-Screen Views for Admin: 'ledger' | 'entry' | 'analytics' | 'scrutiny' | 'audit'
+  const [adminTab, setAdminTab] = useState('ledger');
   const [filterSem, setFilterSem] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [adminScrutinyList, setAdminScrutinyList] = useState([]);
@@ -818,7 +813,6 @@ export default function App() {
   const [photo, setPhoto] = useState('');
   const [searchRoll, setSearchRoll] = useState('');
   const [selectedStudent, setSelectedStudent] = useState(null);
-  const [log, setLog] = useState('Claymorphism 3D Portal • Grace Rule, Transcript & Audit Trail Active');
 
   const getAuthHeaders = () => ({
     'Content-Type': 'application/json',
@@ -864,7 +858,7 @@ export default function App() {
       } else {
         setNoticeText(data.notice);
         setShowNoticeModal(false);
-        setLog(`📢 ${data.message}`);
+        alert(`✅ ${data.message}`);
       }
     } catch {
       alert('Error updating notice');
@@ -875,15 +869,13 @@ export default function App() {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
     setTheme(nextTheme);
     try {
-      const res = await fetch(ADMIN_THEME_URL, {
+      await fetch(ADMIN_THEME_URL, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({ theme: nextTheme })
       });
-      const data = await res.json();
-      if (data.message) setLog(`🎨 ${data.message}`);
     } catch {
-      setLog('Theme updated locally');
+      // Saved locally
     }
   };
 
@@ -994,13 +986,8 @@ export default function App() {
       const res = await fetch(`${API_URL}${sortRank ? '?sort=rank' : ''}`);
       const data = await res.json();
       setStudents(Array.isArray(data) ? data : []);
-      setLog(
-        sortRank
-          ? `C++ Merge Sort executed in O(n log n) — Ranked ${data.length} semester records`
-          : `Synchronized ${data.length} verified university records from MongoDB`
-      );
     } catch {
-      setLog('Alert: Backend server connection error');
+      console.error('Backend server connection error');
     }
   };
 
@@ -1037,7 +1024,6 @@ export default function App() {
         alert(data.error);
       } else {
         alert(`✅ ${data.message}`);
-        setLog(`✨ ${data.message}`);
         fetchStudents();
       }
     } catch {
@@ -1057,7 +1043,6 @@ export default function App() {
       const data = await res.json();
       if (data.error) alert(data.error);
       else {
-        setLog(`📝 ${data.message}`);
         fetchAdminScrutiny();
       }
     } catch {
@@ -1295,7 +1280,7 @@ export default function App() {
         )}
 
         {myScrutinyList.length > 0 && (
-          <div className="luxury-panel no-print" style={{ maxWidth: '1020px', margin: '18px auto', padding: '22px' }}>
+          <div className="luxury-panel no-print" style={{ maxWidth: '1080px', margin: '18px auto', padding: '22px' }}>
             <h3 style={{ fontSize: '1rem', marginBottom: '12px', color: 'var(--gold-primary)' }}>
               📝 My Re-evaluation / Scrutiny Requests
             </h3>
@@ -1396,7 +1381,7 @@ export default function App() {
     );
   }
 
-  // --- ADMIN FULL CONTROL VIEW ---
+  // --- ADMIN FULL-SCREEN SEPARATE DISPLAYS ---
   const applyCurriculum = (yr, sem) => {
     const semObj = MAKAUT_CURRICULUM[yr][sem];
     setTheorySubjects(semObj.theory);
@@ -1469,7 +1454,8 @@ export default function App() {
       setLabEseMarks(lbEse);
     }
 
-    setLog(`✏️ Editing ${st.name} (${st.rollNo} • ${st.semester})`);
+    // Switch cleanly to the dedicated Examination Marks Entry display
+    setAdminTab('entry');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -1569,11 +1555,11 @@ export default function App() {
     const data = await res.json();
     if (data.error) {
       alert(data.error);
-      setLog(`⚠️ ${data.error}`);
     } else {
-      setLog(`✅ ${data.message}`);
+      alert(`✅ ${data.message}`);
       resetForm();
-      fetchStudents();
+      await fetchStudents();
+      setAdminTab('ledger');
     }
   };
 
@@ -1583,10 +1569,8 @@ export default function App() {
     const data = await res.json();
     if (data.error) {
       alert(data.error);
-      setLog(`C++ Linear Search: Roll No ${searchRoll} not found`);
     } else {
       setStudents([data]);
-      setLog(`C++ Linear Search located ${data.name} (${data.rollNo}) • CGPA: ${data.cgpa}`);
     }
   };
 
@@ -1596,7 +1580,6 @@ export default function App() {
       method: 'DELETE',
       headers: getAuthHeaders()
     });
-    setLog(`Removed ${sem} record for Roll No ${roll}`);
     fetchStudents();
   };
 
@@ -1642,7 +1625,6 @@ export default function App() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    setLog(`📥 Exported ${filteredStudents.length} filtered student records to CSV`);
   };
 
   const handleDownloadTemplate = () => {
@@ -1721,7 +1703,6 @@ export default function App() {
           return alert('No valid student rows matched the selected semester subject count. Download the CSV Template first.');
         }
 
-        setLog(`⏳ Processing ${records.length} students via C++17 Engine...`);
         const res = await fetch(BULK_URL, {
           method: 'POST',
           headers: getAuthHeaders(),
@@ -1732,7 +1713,6 @@ export default function App() {
           alert(data.error);
         } else {
           alert(data.message);
-          setLog(`✅ ${data.message}`);
           fetchStudents();
         }
       } catch {
@@ -1813,23 +1793,69 @@ export default function App() {
         </div>
       </section>
 
+      {/* Top Navigation Switcher for Separate Full-Screen Displays */}
+      <div className="luxury-panel" style={{ marginBottom: '18px', padding: '14px 20px', display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+        <button
+          type="button"
+          className={adminTab === 'ledger' ? 'btn-solid-gold' : 'btn-outline-gold'}
+          onClick={() => setAdminTab('ledger')}
+        >
+          📋 Result Ledger ({filteredStudents.length})
+        </button>
+        <button
+          type="button"
+          className={adminTab === 'entry' ? 'btn-solid-gold' : 'btn-outline-gold'}
+          onClick={() => setAdminTab('entry')}
+        >
+          {editingKey ? `✏️ Edit Marks (${editingKey.rollNo})` : '✍️ Examination Marks Entry'}
+        </button>
+        <button
+          type="button"
+          className={adminTab === 'analytics' ? 'btn-solid-gold' : 'btn-outline-gold'}
+          onClick={() => setAdminTab('analytics')}
+        >
+          📊 Subject Analytics &amp; Charts
+        </button>
+        <button
+          type="button"
+          className={adminTab === 'scrutiny' ? 'btn-solid-gold' : 'btn-outline-gold'}
+          onClick={() => { setAdminTab('scrutiny'); fetchAdminScrutiny(); }}
+        >
+          📝 Scrutiny Requests {pendingScrutinyCount > 0 ? `(${pendingScrutinyCount})` : ''}
+        </button>
+        <button
+          type="button"
+          className={adminTab === 'audit' ? 'btn-solid-gold' : 'btn-outline-gold'}
+          onClick={() => { setAdminTab('audit'); fetchAuditLogs(); }}
+        >
+          🛡️ Security Audit Log
+        </button>
+      </div>
 
-      <div className="main-grid">
-        <aside className="luxury-panel">
+      {/* DISPLAY 1: SEPARATE FULL-SCREEN EXAMINATION MARKS ENTRY FORM */}
+      {adminTab === 'entry' && (
+        <section className="luxury-panel" style={{ maxWidth: '1150px', margin: '0 auto', padding: '26px 30px' }}>
           <div className="panel-title-row">
             <div>
-              <h2>{editingKey ? `✏️ Edit (${editingKey.rollNo} • ${editingKey.semester})` : 'Examination Marks Entry'}</h2>
-              <p>Add any semester for same Roll No. to compute CGPA</p>
+              <h2 style={{ fontSize: '1.22rem' }}>
+                {editingKey ? `✏️ Edit Marks (${editingKey.rollNo} • ${editingKey.semester})` : '✍️ Examination Marks Entry'}
+              </h2>
+              <p>Enter student profile and split Theory (CA + ESE) &amp; Laboratory (PCA + ESE) marks to compute SGPA &amp; CGPA.</p>
             </div>
-            {editingKey ? (
-              <button type="button" className="btn-demo" onClick={resetForm}>
-                Cancel Edit
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              {editingKey ? (
+                <button type="button" className="btn-outline-gold" onClick={() => { resetForm(); setAdminTab('ledger'); }}>
+                  Cancel Edit &amp; Back to Ledger
+                </button>
+              ) : (
+                <button type="button" className="btn-solid-gold" onClick={fillSampleCandidate}>
+                  ✨ Auto-Fill Demo
+                </button>
+              )}
+              <button type="button" className="btn-outline-gold" onClick={() => setAdminTab('ledger')}>
+                ← View Result Ledger
               </button>
-            ) : (
-              <button type="button" className="btn-demo" onClick={fillSampleCandidate}>
-                Auto-Fill Demo
-              </button>
-            )}
+            </div>
           </div>
 
           <form onSubmit={handleSubmit}>
@@ -1842,7 +1868,7 @@ export default function App() {
                   {photo ? 'Change Candidate Photo' : 'Upload Photo-ID'}
                   <input type="file" accept="image/*" onChange={handlePhotoUpload} hidden />
                 </label>
-                <div className="photo-hint">Passport JPG/PNG for Grade Card</div>
+                <div className="photo-hint">Passport JPG/PNG for Grade Card &amp; QR Verification</div>
               </div>
             </div>
 
@@ -1872,10 +1898,10 @@ export default function App() {
 
             <div className="row-2">
               <div className="field-box">
-                <label>{editingKey ? 'RESET PASSWORD (OPTIONAL)' : 'STUDENT LOGIN PASSWORD'}</label>
+                <label>{editingKey ? 'RESET STUDENT PASSWORD (OPTIONAL)' : 'STUDENT LOGIN PASSWORD'}</label>
                 <input
                   type="text"
-                  placeholder={editingKey ? 'Leave blank to keep old' : 'Default: Reg No. / Prev Sem'}
+                  placeholder={editingKey ? 'Leave blank to keep existing password' : 'Default: Registration No. / Previous Sem'}
                   value={studentPassword}
                   onChange={(e) => setStudentPassword(e.target.value)}
                 />
@@ -1892,15 +1918,45 @@ export default function App() {
               </div>
             </div>
 
-            <div className="field-box">
-              <label>CANDIDATE FULL NAME</label>
-              <input
-                type="text"
-                placeholder="Mithun Mukhiya"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
+            <div className="row-2">
+              <div className="field-box">
+                <label>CANDIDATE FULL NAME</label>
+                <input
+                  type="text"
+                  placeholder="Mithun Mukhiya"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="row-2">
+                <div className="field-box">
+                  <label>B.TECH ACADEMIC YEAR</label>
+                  <select
+                    value={selectedYear}
+                    onChange={(e) => handleYearChange(e.target.value)}
+                    className="luxury-select"
+                    disabled={Boolean(editingKey)}
+                  >
+                    {Object.keys(MAKAUT_CURRICULUM).map((yr) => (
+                      <option key={yr} value={yr}>{yr}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field-box">
+                  <label>SEMESTER</label>
+                  <select
+                    value={selectedSem}
+                    onChange={(e) => handleSemChange(e.target.value)}
+                    className="luxury-select"
+                    disabled={Boolean(editingKey)}
+                  >
+                    {Object.keys(MAKAUT_CURRICULUM[selectedYear]).map((sem) => (
+                      <option key={sem} value={sem}>{sem}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
             </div>
 
             <div className="row-2">
@@ -1928,448 +1984,407 @@ export default function App() {
 
             <div className="row-2">
               <div className="field-box">
-                <label>B.TECH ACADEMIC YEAR</label>
-                <select
-                  value={selectedYear}
-                  onChange={(e) => handleYearChange(e.target.value)}
-                  className="luxury-select"
-                  disabled={Boolean(editingKey)}
-                >
-                  {Object.keys(MAKAUT_CURRICULUM).map((yr) => (
-                    <option key={yr} value={yr}>{yr}</option>
-                  ))}
-                </select>
+                <label>COLLEGE / INSTITUTE NAME</label>
+                <input
+                  type="text"
+                  value={collegeName}
+                  onChange={(e) => setCollegeName(e.target.value)}
+                  required
+                />
               </div>
               <div className="field-box">
-                <label>SEMESTER</label>
-                <select
-                  value={selectedSem}
-                  onChange={(e) => handleSemChange(e.target.value)}
-                  className="luxury-select"
-                  disabled={Boolean(editingKey)}
-                >
-                  {Object.keys(MAKAUT_CURRICULUM[selectedYear]).map((sem) => (
-                    <option key={sem} value={sem}>{sem}</option>
-                  ))}
-                </select>
+                <label>AFFILIATED UNIVERSITY</label>
+                <input
+                  type="text"
+                  value={universityName}
+                  onChange={(e) => setUniversityName(e.target.value)}
+                  required
+                />
               </div>
             </div>
 
-            <div className="field-box">
-              <label>COLLEGE / INSTITUTE NAME</label>
-              <input
-                type="text"
-                value={collegeName}
-                onChange={(e) => setCollegeName(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="field-box">
-              <label>AFFILIATED UNIVERSITY</label>
-              <input
-                type="text"
-                value={universityName}
-                onChange={(e) => setUniversityName(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="section-sep">📘 THEORY SUBJECTS • CA (MAX 30) + THEORY ESE (MAX 70)</div>
-            <div className="marks-container">
-              {theorySubjects.map((sub, i) => (
-                <div className="mark-line-college" key={'th-' + i}>
-                  <div className="sub-select-row">
-                    <select
-                      className="subject-picker"
-                      value={sub.code}
-                      onChange={(e) => handleTheorySubjectChoice(i, e.target.value)}
-                    >
-                      {ALL_THEORY_SUBJECTS.map((opt) => (
-                        <option key={opt.code} value={opt.code}>
-                          {opt.code} — {opt.name} ({opt.credits} Cr)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="dual-marks-inputs">
-                    <input
-                      type="number"
-                      min="0"
-                      max="30"
-                      placeholder="CA (30)"
-                      value={caMarks[i]}
-                      onChange={(e) => {
-                        const up = [...caMarks];
-                        up[i] = e.target.value;
-                        setCaMarks(up);
-                      }}
-                      required
-                    />
-                    <input
-                      type="number"
-                      min="0"
-                      max="70"
-                      placeholder="Theory (70)"
-                      value={theoryEseMarks[i]}
-                      onChange={(e) => {
-                        const up = [...theoryEseMarks];
-                        up[i] = e.target.value;
-                        setTheoryEseMarks(up);
-                      }}
-                      required
-                    />
-                  </div>
+            <div className="row-2" style={{ alignItems: 'start', gap: '20px', marginTop: '10px' }}>
+              <div>
+                <div className="section-sep">📘 THEORY SUBJECTS • CA (MAX 30) + THEORY ESE (MAX 70)</div>
+                <div className="marks-container">
+                  {theorySubjects.map((sub, i) => (
+                    <div className="mark-line-college" key={'th-' + i}>
+                      <div className="sub-select-row">
+                        <select
+                          className="subject-picker"
+                          value={sub.code}
+                          onChange={(e) => handleTheorySubjectChoice(i, e.target.value)}
+                        >
+                          {ALL_THEORY_SUBJECTS.map((opt) => (
+                            <option key={opt.code} value={opt.code}>
+                              {opt.code} — {opt.name} ({opt.credits} Cr)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="dual-marks-inputs">
+                        <input
+                          type="number"
+                          min="0"
+                          max="30"
+                          placeholder="CA (30)"
+                          value={caMarks[i]}
+                          onChange={(e) => {
+                            const up = [...caMarks];
+                            up[i] = e.target.value;
+                            setCaMarks(up);
+                          }}
+                          required
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          max="70"
+                          placeholder="Theory (70)"
+                          value={theoryEseMarks[i]}
+                          onChange={(e) => {
+                            const up = [...theoryEseMarks];
+                            up[i] = e.target.value;
+                            setTheoryEseMarks(up);
+                          }}
+                          required
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </div>
 
-            <div className="section-sep" style={{ marginTop: '16px' }}>
-              🔬 LABORATORY SUBJECTS • PCA (MAX 40) + LAB ESE (MAX 60)
-            </div>
-            <div className="marks-container">
-              {labSubjects.map((sub, i) => (
-                <div className="mark-line-college" key={'lab-' + i}>
-                  <div className="sub-select-row">
-                    <select
-                      className="subject-picker"
-                      value={sub.code}
-                      onChange={(e) => handleLabSubjectChoice(i, e.target.value)}
-                    >
-                      {ALL_LAB_SUBJECTS.map((opt) => (
-                        <option key={opt.code} value={opt.code}>
-                          {opt.code} — {opt.name} ({opt.credits} Cr)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="dual-marks-inputs">
-                    <input
-                      type="number"
-                      min="0"
-                      max="40"
-                      placeholder="PCA (40)"
-                      value={pcaMarks[i]}
-                      onChange={(e) => {
-                        const up = [...pcaMarks];
-                        up[i] = e.target.value;
-                        setPcaMarks(up);
-                      }}
-                      required
-                    />
-                    <input
-                      type="number"
-                      min="0"
-                      max="60"
-                      placeholder="Lab ESE (60)"
-                      value={labEseMarks[i]}
-                      onChange={(e) => {
-                        const up = [...labEseMarks];
-                        up[i] = e.target.value;
-                        setLabEseMarks(up);
-                      }}
-                      required
-                    />
-                  </div>
+              <div>
+                <div className="section-sep">🔬 LABORATORY SUBJECTS • PCA (MAX 40) + LAB ESE (MAX 60)</div>
+                <div className="marks-container">
+                  {labSubjects.map((sub, i) => (
+                    <div className="mark-line-college" key={'lab-' + i}>
+                      <div className="sub-select-row">
+                        <select
+                          className="subject-picker"
+                          value={sub.code}
+                          onChange={(e) => handleLabSubjectChoice(i, e.target.value)}
+                        >
+                          {ALL_LAB_SUBJECTS.map((opt) => (
+                            <option key={opt.code} value={opt.code}>
+                              {opt.code} — {opt.name} ({opt.credits} Cr)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="dual-marks-inputs">
+                        <input
+                          type="number"
+                          min="0"
+                          max="40"
+                          placeholder="PCA (40)"
+                          value={pcaMarks[i]}
+                          onChange={(e) => {
+                            const up = [...pcaMarks];
+                            up[i] = e.target.value;
+                            setPcaMarks(up);
+                          }}
+                          required
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          max="60"
+                          placeholder="Lab ESE (60)"
+                          value={labEseMarks[i]}
+                          onChange={(e) => {
+                            const up = [...labEseMarks];
+                            up[i] = e.target.value;
+                            setLabEseMarks(up);
+                          }}
+                          required
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
             </div>
 
-            <button type="submit" className="btn-gold-submit" style={{ marginTop: '14px' }}>
+            <button type="submit" className="btn-gold-submit" style={{ marginTop: '18px' }}>
               {editingKey
                 ? '💾 Recalculate via C++ & Update Record'
                 : 'Compute SGPA & CGPA via C++ & Publish'}
             </button>
           </form>
-        </aside>
+        </section>
+      )}
 
+      {/* DISPLAY 2: FULL-SCREEN RESULT LEDGER */}
+      {adminTab === 'ledger' && (
         <main className="luxury-panel">
-          <div style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className={adminTab === 'ledger' ? 'btn-solid-gold' : 'btn-outline-gold'}
-              onClick={() => setAdminTab('ledger')}
-            >
-              📋 Result Ledger ({filteredStudents.length})
-            </button>
-            <button
-              type="button"
-              className={adminTab === 'analytics' ? 'btn-solid-gold' : 'btn-outline-gold'}
-              onClick={() => setAdminTab('analytics')}
-            >
-              📊 Subject Analytics &amp; Charts
-            </button>
-            <button
-              type="button"
-              className={adminTab === 'scrutiny' ? 'btn-solid-gold' : 'btn-outline-gold'}
-              onClick={() => { setAdminTab('scrutiny'); fetchAdminScrutiny(); }}
-            >
-              📝 Scrutiny Requests {pendingScrutinyCount > 0 ? `(${pendingScrutinyCount})` : ''}
-            </button>
-            <button
-              type="button"
-              className={adminTab === 'audit' ? 'btn-solid-gold' : 'btn-outline-gold'}
-              onClick={() => { setAdminTab('audit'); fetchAuditLogs(); }}
-            >
-              🛡️ Security Audit Log
-            </button>
+          <div className="toolbar-row">
+            <div className="search-box">
+              <input
+                type="text"
+                placeholder="Search by University Roll Number..."
+                value={searchRoll}
+                onChange={(e) => setSearchRoll(e.target.value)}
+              />
+              <button onClick={handleSearch} className="btn-outline-gold">Search</button>
+            </div>
+            <div className="btn-cluster">
+              <button onClick={() => fetchStudents(false)} className="btn-outline-gold">All Records</button>
+              <button onClick={() => fetchStudents(true)} className="btn-solid-gold">
+                🏆 Merit List
+              </button>
+              <button onClick={handleExportCSV} className="btn-outline-gold">
+                📥 Export CSV
+              </button>
+              <button onClick={handleDownloadTemplate} className="btn-outline-gold">
+                📄 CSV Template
+              </button>
+              <label className="btn-outline-gold" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
+                📤 Bulk Upload CSV
+                <input type="file" accept=".csv" onChange={handleBulkCSVUpload} hidden />
+              </label>
+            </div>
           </div>
 
-          {adminTab === 'analytics' ? (
-            <SubjectAnalyticsPanel students={filteredStudents} />
-          ) : adminTab === 'audit' ? (
-            <div className="table-scroll">
-              <table className="ledger-table">
-                <thead>
+          <div style={{ display: 'flex', gap: '10px', marginBottom: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--text-muted)' }}>ARCHIVE FILTERS:</span>
+            <select
+              className="luxury-select"
+              style={{ width: 'auto', padding: '7px 14px', fontSize: '0.8rem' }}
+              value={filterSem}
+              onChange={(e) => setFilterSem(e.target.value)}
+            >
+              <option value="ALL">All Semesters ({students.length})</option>
+              {availableSemesters.map((sem) => (
+                <option key={sem} value={sem}>{sem}</option>
+              ))}
+            </select>
+            <select
+              className="luxury-select"
+              style={{ width: 'auto', padding: '7px 14px', fontSize: '0.8rem' }}
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+            >
+              <option value="ALL">All Status (Pass + XP)</option>
+              <option value="PASS">Clear Pass Only</option>
+              <option value="XP">XP Backlog Only</option>
+            </select>
+          </div>
+
+          <div className="table-scroll">
+            <table className="ledger-table">
+              <thead>
+                <tr>
+                  <th>RANK</th>
+                  <th>CANDIDATE &amp; REG NO</th>
+                  <th>BATCH &amp; INSTITUTION</th>
+                  <th>TOTAL / %</th>
+                  <th>SGPA / CGPA</th>
+                  <th>STATUS</th>
+                  <th style={{ textAlign: 'right' }}>ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredStudents.length === 0 ? (
                   <tr>
-                    <th>TIMESTAMP</th>
-                    <th>ACTOR</th>
-                    <th>ACTION</th>
-                    <th>TARGET</th>
-                    <th>DETAILS</th>
+                    <td colSpan="7" className="empty-ledger">
+                      No matching records found. Click &ldquo;✍️ Examination Marks Entry&rdquo; above to add results.
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {auditLogs.length === 0 ? (
-                    <tr>
-                      <td colSpan="5" className="empty-ledger">No audit events recorded yet.</td>
-                    </tr>
-                  ) : (
-                    auditLogs.map((a) => (
-                      <tr key={a._id}>
-                        <td className="mono" style={{ fontSize: '0.75rem' }}>
-                          {new Date(a.timestamp).toLocaleString()}
-                        </td>
-                        <td><strong>{a.actor}</strong></td>
-                        <td><span className="sem-badge-inline">{a.action}</span></td>
-                        <td className="mono">{a.target}</td>
-                        <td>{a.details}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          ) : adminTab === 'scrutiny' ? (
-            <div className="table-scroll">
-              <table className="ledger-table">
-                <thead>
-                  <tr>
-                    <th>CANDIDATE</th>
-                    <th>SEMESTER &amp; SUBJECT</th>
-                    <th>MARKS</th>
-                    <th>STUDENT REASON</th>
-                    <th>STATUS</th>
-                    <th style={{ textAlign: 'right' }}>ACTION</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {adminScrutinyList.length === 0 ? (
-                    <tr>
-                      <td colSpan="6" className="empty-ledger">No scrutiny / re-evaluation requests submitted yet.</td>
-                    </tr>
-                  ) : (
-                    adminScrutinyList.map((req) => (
-                      <tr key={req._id}>
+                ) : (
+                  filteredStudents.map((s, idx) => {
+                    const maxT = (s.subjects ? s.subjects.length : 5) * 100;
+                    const xpCount = (s.backlogs || []).length;
+                    return (
+                      <tr key={`${s.rollNo}-${s.semester}-${idx}`}>
                         <td>
-                          <strong>{req.studentName}</strong>
-                          <div className="cand-roll">Roll: {req.rollNo}</div>
+                          <span className={`rank-tag ${idx === 0 ? 'first' : ''}`}>#{idx + 1}</span>
                         </td>
                         <td>
-                          <div>{req.semester}</div>
-                          <strong>{req.subjectCode}</strong> — {req.subjectName}
+                          <div className="cand-cell">
+                            {s.photo ? (
+                              <img src={s.photo} alt={s.name} className="cand-img" />
+                            ) : (
+                              <div className="cand-monogram">{s.name.charAt(0).toUpperCase()}</div>
+                            )}
+                            <div>
+                              <div className="cand-name">{s.name}</div>
+                              <div className="cand-roll">Roll: {s.rollNo}</div>
+                              <div className="cand-roll">Reg: {s.regNo || '—'}</div>
+                            </div>
+                          </div>
                         </td>
-                        <td className="mono">{req.currentMarks}/100</td>
-                        <td>{req.reason}</td>
                         <td>
-                          <span className={`status-tag ${req.status === 'Approved' ? 'pass' : req.status === 'Rejected' ? 'fail' : ''}`}>
-                            {req.status}
+                          <div className="sem-badge-inline">
+                            B.Tech CSE • {s.year} ({s.semester}) • {s.session}
+                          </div>
+                          <div className="parents-txt">
+                            <strong>F:</strong> {s.fatherName || '—'} &nbsp;|&nbsp; <strong>M:</strong> {s.motherName || '—'}
+                          </div>
+                          <div className="college-txt">{s.collegeName || '—'}</div>
+                        </td>
+                        <td>
+                          <div className="mono-total">{s.total}/{maxT}</div>
+                          <div className="mono-pct">{Number(s.percentage).toFixed(2)}%</div>
+                        </td>
+                        <td>
+                          <span className="sgpa-pill">SGPA: {Number(s.sgpa || 0).toFixed(2)}</span>
+                          <div style={{ fontSize: '0.74rem', marginTop: '4px', color: '#16a34a', fontWeight: 800 }}>
+                            CGPA: {Number(s.cgpa || s.sgpa || 0).toFixed(2)} ({s.semestersCount || 1} Sem)
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`status-tag ${s.status && s.status.startsWith('PASS') ? 'pass' : 'fail'}`}>
+                            {s.status}
                           </span>
-                          {req.adminNote && <div style={{ fontSize: '0.72rem', opacity: 0.8 }}>{req.adminNote}</div>}
+                          {xpCount > 0 && (
+                            <div style={{ fontSize: '0.72rem', color: '#ef4444', marginTop: '3px', fontWeight: 700 }}>
+                              {xpCount} XP Pending
+                            </div>
+                          )}
                         </td>
                         <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          <button
-                            className="btn-card-view"
-                            onClick={() => handleResolveScrutiny(req._id, 'Approved')}
-                          >
-                            Approve
+                          <button className="btn-card-view" onClick={() => setSelectedStudent(s)}>
+                            Grade Card
                           </button>
+                          {xpCount > 0 && (
+                            <button
+                              className="btn-outline-gold"
+                              style={{ padding: '5px 9px', fontSize: '0.73rem', marginLeft: '5px' }}
+                              title="Apply MAKAUT Grace Marks (+1 to +3)"
+                              onClick={() => handleApplyGraceMarks(s)}
+                            >
+                              ✨ Grace
+                            </button>
+                          )}
                           <button
-                            className="btn-del-row"
-                            onClick={() => handleResolveScrutiny(req._id, 'Rejected')}
+                            className="btn-outline-gold"
+                            style={{ padding: '5px 9px', fontSize: '0.73rem', marginLeft: '5px' }}
+                            onClick={() => handleEditClick(s)}
                           >
-                            Reject
+                            Edit
+                          </button>
+                          <button className="btn-del-row" onClick={() => handleDelete(s.rollNo, s.semester)}>
+                            Delete
                           </button>
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <>
-              <div className="toolbar-row">
-                <div className="search-box">
-                  <input
-                    type="text"
-                    placeholder="Search by University Roll Number..."
-                    value={searchRoll}
-                    onChange={(e) => setSearchRoll(e.target.value)}
-                  />
-                  <button onClick={handleSearch} className="btn-outline-gold">Search</button>
-                </div>
-                <div className="btn-cluster">
-                  <button onClick={() => fetchStudents(false)} className="btn-outline-gold">All Records</button>
-                  <button onClick={() => fetchStudents(true)} className="btn-solid-gold">
-                    🏆 Merit List
-                  </button>
-                  <button onClick={handleExportCSV} className="btn-outline-gold">
-                    📥 Export CSV
-                  </button>
-                  <button onClick={handleDownloadTemplate} className="btn-outline-gold">
-                    📄 CSV Template
-                  </button>
-                  <label className="btn-outline-gold" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
-                    📤 Bulk Upload CSV
-                    <input type="file" accept=".csv" onChange={handleBulkCSVUpload} hidden />
-                  </label>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '10px', marginBottom: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--text-muted)' }}>ARCHIVE FILTERS:</span>
-                <select
-                  className="luxury-select"
-                  style={{ width: 'auto', padding: '7px 14px', fontSize: '0.8rem' }}
-                  value={filterSem}
-                  onChange={(e) => setFilterSem(e.target.value)}
-                >
-                  <option value="ALL">All Semesters ({students.length})</option>
-                  {availableSemesters.map((sem) => (
-                    <option key={sem} value={sem}>{sem}</option>
-                  ))}
-                </select>
-                <select
-                  className="luxury-select"
-                  style={{ width: 'auto', padding: '7px 14px', fontSize: '0.8rem' }}
-                  value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value)}
-                >
-                  <option value="ALL">All Status (Pass + XP)</option>
-                  <option value="PASS">Clear Pass Only</option>
-                  <option value="XP">XP Backlog Only</option>
-                </select>
-              </div>
-
-              <div className="table-scroll">
-                <table className="ledger-table">
-                  <thead>
-                    <tr>
-                      <th>RANK</th>
-                      <th>CANDIDATE &amp; REG NO</th>
-                      <th>BATCH &amp; INSTITUTION</th>
-                      <th>TOTAL / %</th>
-                      <th>SGPA / CGPA</th>
-                      <th>STATUS</th>
-                      <th style={{ textAlign: 'right' }}>ACTIONS</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredStudents.length === 0 ? (
-                      <tr>
-                        <td colSpan="7" className="empty-ledger">
-                          No matching records found. Adjust filters or publish results on the left.
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredStudents.map((s, idx) => {
-                        const maxT = (s.subjects ? s.subjects.length : 5) * 100;
-                        const xpCount = (s.backlogs || []).length;
-                        return (
-                          <tr key={`${s.rollNo}-${s.semester}-${idx}`}>
-                            <td>
-                              <span className={`rank-tag ${idx === 0 ? 'first' : ''}`}>#{idx + 1}</span>
-                            </td>
-                            <td>
-                              <div className="cand-cell">
-                                {s.photo ? (
-                                  <img src={s.photo} alt={s.name} className="cand-img" />
-                                ) : (
-                                  <div className="cand-monogram">{s.name.charAt(0).toUpperCase()}</div>
-                                )}
-                                <div>
-                                  <div className="cand-name">{s.name}</div>
-                                  <div className="cand-roll">Roll: {s.rollNo}</div>
-                                  <div className="cand-roll">Reg: {s.regNo || '—'}</div>
-                                </div>
-                              </div>
-                            </td>
-                            <td>
-                              <div className="sem-badge-inline">
-                                B.Tech CSE • {s.year} ({s.semester}) • {s.session}
-                              </div>
-                              <div className="parents-txt">
-                                <strong>F:</strong> {s.fatherName || '—'} &nbsp;|&nbsp; <strong>M:</strong> {s.motherName || '—'}
-                              </div>
-                              <div className="college-txt">{s.collegeName || '—'}</div>
-                            </td>
-                            <td>
-                              <div className="mono-total">{s.total}/{maxT}</div>
-                              <div className="mono-pct">{Number(s.percentage).toFixed(2)}%</div>
-                            </td>
-                            <td>
-                              <span className="sgpa-pill">SGPA: {Number(s.sgpa || 0).toFixed(2)}</span>
-                              <div style={{ fontSize: '0.74rem', marginTop: '4px', color: '#16a34a', fontWeight: 800 }}>
-                                CGPA: {Number(s.cgpa || s.sgpa || 0).toFixed(2)} ({s.semestersCount || 1} Sem)
-                              </div>
-                            </td>
-                            <td>
-                              <span className={`status-tag ${s.status && s.status.startsWith('PASS') ? 'pass' : 'fail'}`}>
-                                {s.status}
-                              </span>
-                              {xpCount > 0 && (
-                                <div style={{ fontSize: '0.72rem', color: '#ef4444', marginTop: '3px', fontWeight: 700 }}>
-                                  {xpCount} XP Pending
-                                </div>
-                              )}
-                            </td>
-                            <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                              <button className="btn-card-view" onClick={() => setSelectedStudent(s)}>
-                                Grade Card
-                              </button>
-                              {xpCount > 0 && (
-                                <button
-                                  className="btn-outline-gold"
-                                  style={{ padding: '6px 9px', fontSize: '0.75rem', marginLeft: '5px' }}
-                                  title="Apply MAKAUT Grace Marks (+1 to +3)"
-                                  onClick={() => handleApplyGraceMarks(s)}
-                                >
-                                  ✨ Grace
-                                </button>
-                              )}
-                              <button
-                                className="btn-outline-gold"
-                                style={{ padding: '6px 10px', fontSize: '0.76rem', marginLeft: '5px' }}
-                                onClick={() => handleEditClick(s)}
-                              >
-                                Edit
-                              </button>
-                              <button className="btn-del-row" onClick={() => handleDelete(s.rollNo, s.semester)}>
-                                Delete
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </main>
-      </div>
+      )}
+
+      {/* DISPLAY 3: FULL-SCREEN SUBJECT ANALYTICS & CHARTS */}
+      {adminTab === 'analytics' && (
+        <main className="luxury-panel">
+          <SubjectAnalyticsPanel students={filteredStudents} />
+        </main>
+      )}
+
+      {/* DISPLAY 4: FULL-SCREEN SCRUTINY REQUESTS */}
+      {adminTab === 'scrutiny' && (
+        <main className="luxury-panel">
+          <div className="table-scroll">
+            <table className="ledger-table">
+              <thead>
+                <tr>
+                  <th>CANDIDATE</th>
+                  <th>SEMESTER &amp; SUBJECT</th>
+                  <th>MARKS</th>
+                  <th>STUDENT REASON</th>
+                  <th>STATUS</th>
+                  <th style={{ textAlign: 'right' }}>ACTION</th>
+                </tr>
+              </thead>
+              <tbody>
+                {adminScrutinyList.length === 0 ? (
+                  <tr>
+                    <td colSpan="6" className="empty-ledger">No scrutiny / re-evaluation requests submitted yet.</td>
+                  </tr>
+                ) : (
+                  adminScrutinyList.map((req) => (
+                    <tr key={req._id}>
+                      <td>
+                        <strong>{req.studentName}</strong>
+                        <div className="cand-roll">Roll: {req.rollNo}</div>
+                      </td>
+                      <td>
+                        <div>{req.semester}</div>
+                        <strong>{req.subjectCode}</strong> — {req.subjectName}
+                      </td>
+                      <td className="mono">{req.currentMarks}/100</td>
+                      <td>{req.reason}</td>
+                      <td>
+                        <span className={`status-tag ${req.status === 'Approved' ? 'pass' : req.status === 'Rejected' ? 'fail' : ''}`}>
+                          {req.status}
+                        </span>
+                        {req.adminNote && <div style={{ fontSize: '0.72rem', opacity: 0.8 }}>{req.adminNote}</div>}
+                      </td>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <button
+                          className="btn-card-view"
+                          onClick={() => handleResolveScrutiny(req._id, 'Approved')}
+                        >
+                          Approve
+                        </button>
+                        <button
+                          className="btn-del-row"
+                          onClick={() => handleResolveScrutiny(req._id, 'Rejected')}
+                        >
+                          Reject
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </main>
+      )}
+
+      {/* DISPLAY 5: FULL-SCREEN SECURITY AUDIT LOG */}
+      {adminTab === 'audit' && (
+        <main className="luxury-panel">
+          <div className="table-scroll">
+            <table className="ledger-table">
+              <thead>
+                <tr>
+                  <th>TIMESTAMP</th>
+                  <th>ACTOR</th>
+                  <th>ACTION</th>
+                  <th>TARGET</th>
+                  <th>DETAILS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {auditLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="empty-ledger">No audit events recorded yet.</td>
+                  </tr>
+                ) : (
+                  auditLogs.map((a) => (
+                    <tr key={a._id}>
+                      <td className="mono" style={{ fontSize: '0.75rem' }}>
+                        {new Date(a.timestamp).toLocaleString()}
+                      </td>
+                      <td><strong>{a.actor}</strong></td>
+                      <td><span className="sem-badge-inline">{a.action}</span></td>
+                      <td className="mono">{a.target}</td>
+                      <td>{a.details}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </main>
+      )}
 
       {showNoticeModal && (
         <div className="modal-overlay" onClick={() => setShowNoticeModal(false)}>
